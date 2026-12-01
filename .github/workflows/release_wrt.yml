@@ -22,6 +22,7 @@ on:
           - linksys_mx4x00_immwrt
           - linksys_mx4x00_libwrt
           - n1_immwrt
+          - philips_ly1800_libwrt
           - qihoo_360v6_immwrt
           - redmi_ax5_immwrt
           - redmi_ax6_immwrt
