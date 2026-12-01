@@ -44,6 +44,10 @@ append_unique_fragment() {
 
 validate_enable_fragment() {
     local fragment=$1
+    if [[ $fragment == "compile_base" ]]; then
+        echo "Error: 'compile_base' is always applied and cannot be used as a config fragment." >&2
+        exit 1
+    fi
     local fragment_path="$CONFIG_FRAGMENT_DIR/$fragment.config"
     if [[ ! -f $fragment_path ]]; then
         echo "Error: config fragment not found: $fragment_path" >&2

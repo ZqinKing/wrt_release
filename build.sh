@@ -186,7 +186,7 @@ fi
 validate_build_mode
 
 BASE_CONFIG_FILE="$BASE_PATH/deconfig/common/compile_base.config"
-CONFIG_FRAGMENT_DIR="$BASE_PATH/deconfig/fragments"
+CONFIG_FRAGMENT_DIR="$BASE_PATH/deconfig/common"
 DEFAULT_CONFIG_FRAGMENTS=()
 ADD_CONFIG_FRAGMENT_LIST=()
 REMOVE_CONFIG_FRAGMENT_LIST=()

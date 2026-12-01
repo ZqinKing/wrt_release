@@ -58,9 +58,9 @@ BUILD_DIR=fixture-build
 CONFIG_FRAGMENTS=fixture
 EOF
 printf 'CONFIG_TARGET_x86_64=y\nCONFIG_PACKAGE_luci-app-quickfile=y' >"$PROJECT/wrt_core/deconfig/fixture.config"
-BASE=$(find "$PROJECT/wrt_core/deconfig" -name compile_base.config)
+BASE="$PROJECT/wrt_core/deconfig/common/compile_base.config"
 printf 'CONFIG_FIXTURE_BASE=y' >"$BASE"
-printf 'CONFIG_FIXTURE_FRAGMENT=y' >"$PROJECT/wrt_core/deconfig/fragments/fixture.config"
+printf 'CONFIG_FIXTURE_FRAGMENT=y' >"$PROJECT/wrt_core/deconfig/common/fixture.config"
 run_debug fixture
 grep -qx 'CONFIG_FIXTURE_BASE=y' "$MAKE_RECORD.config"
 grep -qx 'CONFIG_FIXTURE_FRAGMENT=y' "$MAKE_RECORD.config"
@@ -83,7 +83,14 @@ if (cd "$PROJECT" && ADD_CONFIG_FRAGMENTS=../invalid bash ./build.sh fixture con
     exit 1
 fi
 grep -q 'invalid config fragment name' "$WORK/invalid.log"
-echo "PASS: fragment override and invalid-name boundaries"
+for mode_env in "ADD_CONFIG_FRAGMENTS=compile_base" "REMOVE_CONFIG_FRAGMENTS=compile_base"; do
+    if (cd "$PROJECT" && env "$mode_env" bash ./build.sh fixture config_preview) >"$WORK/reserved.log" 2>&1; then
+        echo "FAIL: reserved fragment compile_base accepted via $mode_env" >&2
+        exit 1
+    fi
+    grep -q "'compile_base' is always applied and cannot be used as a config fragment" "$WORK/reserved.log"
+done
+echo "PASS: fragment override, reserved-name, and invalid-name boundaries"
 
 rm -f "$RECORD"
 mv "$BASE" "$BASE.saved"
