@@ -85,7 +85,6 @@ stage_pre_install_source_fixes() {
 
     update_default_lan_addr
     remove_something_nss_kmod
-    update_affinity_script
     update_ath11k_fw
     change_cpuusage
     add_ax6600_led

@@ -17,7 +17,7 @@ get_repo_root() {
 validate_runtime_files() {
     local file
     for file in uci-defaults/991_custom_settings uci-defaults/992_set-wifi-uci.sh \
-        init.d/smp_affinity sbin/cpuusage sbin/hnatusage sbin/nss_diag.sh \
+        sbin/cpuusage sbin/hnatusage sbin/nss_diag.sh \
         pbr/pbr.user.cmcc pbr/pbr.user.cmcc6 misc/tempinfo; do
         if [[ ! -f "$BASE_PATH/files/$file" ]]; then
             echo "错误：运行时源文件不存在：$BASE_PATH/files/$file" >&2
