@@ -43,6 +43,7 @@ source "$SCRIPT_DIR/modules/docker.sh"
 source "$SCRIPT_DIR/modules/source_sync.sh"
 source "$SCRIPT_DIR/modules/feed_fixes.sh"
 source "$SCRIPT_DIR/modules/target_fixes.sh"
+source "$SCRIPT_DIR/modules/dnsmasq_fixes.sh"
 source "$SCRIPT_DIR/modules/netfilter_fixes.sh"
 source "$SCRIPT_DIR/modules/default_settings.sh"
 source "$SCRIPT_DIR/modules/luci_fixes.sh"
@@ -81,6 +82,7 @@ stage_pre_install_source_fixes() {
     fix_miniupnpd
     update_golang
     change_dnsmasq2full
+    sync_dnsmasq_upstream_source
     install_dnsmasq_netcontrol_patch
     fix_mk_def_depends
 

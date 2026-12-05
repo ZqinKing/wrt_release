@@ -1,6 +1,6 @@
 --- a/src/dnsmasq.h
 +++ b/src/dnsmasq.h
-@@ -1440,7 +1440,8 @@ void report_addresses(struct dns_header
+@@ -1441,7 +1441,8 @@ void report_addresses(struct dns_header
  #endif
  size_t answer_request(struct dns_header *header, char *limit, size_t qlen,  
  		      struct in_addr local_addr, struct in_addr local_netmask, 
@@ -10,7 +10,7 @@
  int check_for_bogus_wildcard(struct dns_header *header, size_t qlen, char *name, 
  			     time_t now);
  int check_for_ignored_address(struct dns_header *header, size_t qlen);
-@@ -1757,6 +1758,7 @@ void drop_ubus_listeners(void);
+@@ -1758,6 +1759,7 @@ void drop_ubus_listeners(void);
  int ubus_dns_notify_has_subscribers(void);
  struct blob_buf *ubus_dns_notify_prepare(void);
  int ubus_dns_notify(const char *type, ubus_dns_notify_cb cb, void *priv);
@@ -18,7 +18,7 @@
  void ubus_event_bcast(const char *type, const char *mac, const char *ip, const char *name, const char *interface);
  #  ifdef HAVE_CONNTRACK
  void ubus_event_bcast_connmark_allowlist_refused(u32 mark, const char *name);
-@@ -1975,7 +1977,8 @@ int lookup_domain(char *qdomain, int fla
+@@ -1976,7 +1978,8 @@ int lookup_domain(char *qdomain, int fla
  int filter_servers(int seed, int flags, int *lowout, int *highout);
  int is_local_answer(time_t now, int first, char *name);
  size_t make_local_answer(int flags, int gotname, size_t size, struct dns_header *header,
@@ -30,16 +30,16 @@
  int dnssec_server(struct server *server, char *keyname, int is_ds, int *firstp, int *lastp);
 --- a/src/forward.c
 +++ b/src/forward.c
-@@ -589,7 +589,7 @@ static void forward_query(int udpfd, uni
-  reply:
-   if (udpfd != -1)
-     {
+@@ -601,7 +601,7 @@ static void forward_query(int udpfd, uni
+       if (casediff != 0)
+ 	extract_name(header, plen, NULL, (char *)(bitvector ? bitvector : &casediff), EXTR_NAME_FLIP, bitvector ? casediff : 1);
+ 	      
 -      if (!(plen = make_local_answer(flags, gotname, plen, header, daemon->namebuff, replylimit, first, last, ede)))
 +      if (!(plen = make_local_answer(flags, gotname, plen, header, daemon->namebuff, replylimit, first, last, ede, udpaddr)))
  	return;
        
        if (fwd_flags & FREC_HAS_PHEADER)
-@@ -1952,7 +1952,8 @@ void receive_query(struct listener *list
+@@ -1970,7 +1970,8 @@ void receive_query(struct listener *list
  	fwd_flags |= FREC_NO_CACHE;
  
        m = answer_request(header, ((char *) header) + udp_size, (size_t)n, 
@@ -49,7 +49,7 @@
        
        metric = stale ? METRIC_DNS_STALE_ANSWERED : METRIC_DNS_LOCAL_ANSWERED;
        
-@@ -2579,7 +2580,8 @@ void tcp_request(int confd, time_t now,
+@@ -2597,7 +2598,8 @@ void tcp_request(int confd, time_t now,
  #endif
  	      else
  		m = answer_request(out_header, ((char *) out_header) + 65536, (size_t)size, 
@@ -59,7 +59,7 @@
  	    }
  	}
        
-@@ -2731,7 +2733,7 @@ void tcp_request(int confd, time_t now,
+@@ -2749,7 +2751,7 @@ void tcp_request(int confd, time_t now,
        if (m == 0)
  	{
  	  if (!(m = make_local_answer(flags, gotname, size, out_header, daemon->namebuff,
@@ -94,7 +94,7 @@
    if (flags & (F_NXDOMAIN | F_NOERR))
 --- a/src/rfc1035.c
 +++ b/src/rfc1035.c
-@@ -1692,7 +1692,8 @@ static int cache_not_validated(const str
+@@ -1678,7 +1678,8 @@ static int cache_not_validated(const str
  /* return zero if we can't answer from cache, or packet size if we can */
  size_t answer_request(struct dns_header *header, char *limit, size_t qlen,  
  		      struct in_addr local_addr, struct in_addr local_netmask, 
@@ -104,7 +104,7 @@
  {
    char *name = daemon->namebuff;
    unsigned char *p, *ansp;
-@@ -1701,6 +1702,7 @@ size_t answer_request(struct dns_header
+@@ -1687,6 +1688,7 @@ size_t answer_request(struct dns_header
    int nameoffset;
    unsigned short flag;
    int ans, anscount = 0, nscount = 0, addncount = 0;
@@ -112,7 +112,7 @@
    struct crec *crecp, *soa_lookup = NULL;
    int nxdomain = 0, notimp = 0, auth = 1, trunc = 0, sec_data = 1;
    struct mx_srv_record *rec;
-@@ -1787,6 +1789,13 @@ size_t answer_request(struct dns_header
+@@ -1773,6 +1775,13 @@ size_t answer_request(struct dns_header
  	  {
  	    if (crecp->flags & F_CONFIG || qtype == T_CNAME)
  	      ans = 1;
@@ -126,7 +126,7 @@
  	    
  	    if (!(crecp->flags & F_DNSSECOK))
  	      sec_data = 0;
-@@ -2121,6 +2130,13 @@ size_t answer_request(struct dns_header
+@@ -2107,6 +2116,13 @@ size_t answer_request(struct dns_header
  		    
  		    if (!(crecp->flags & (F_HOSTS | F_DHCP)))
  		      auth = 0;
