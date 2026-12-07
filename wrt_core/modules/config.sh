@@ -99,8 +99,8 @@ print_config_fragment_summary() {
 print_config_preview() {
     print_config_fragment_summary
     echo "Config assembly order:"
-    echo "  1) $CONFIG_FILE"
-    echo "  2) $BASE_CONFIG_FILE"
+    echo "  1) $BASE_CONFIG_FILE"
+    echo "  2) $CONFIG_FILE"
     local order=3
     local fragment
     for fragment in "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; do
@@ -111,9 +111,9 @@ print_config_preview() {
 
 apply_config() {
     local fragment
-    \cp -f "$CONFIG_FILE" "$BUILD_ROOT/.config"
+    \cp -f "$BASE_CONFIG_FILE" "$BUILD_ROOT/.config"
     printf '\n' >>"$BUILD_ROOT/.config"
-    cat "$BASE_CONFIG_FILE" >>"$BUILD_ROOT/.config"
+    cat "$CONFIG_FILE" >>"$BUILD_ROOT/.config"
     for fragment in "${EFFECTIVE_CONFIG_FRAGMENTS[@]}"; do
         printf '\n' >>"$BUILD_ROOT/.config"
         cat "$CONFIG_FRAGMENT_DIR/$fragment.config" >>"$BUILD_ROOT/.config"

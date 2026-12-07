@@ -60,6 +60,7 @@ shared_storage_pkgs=(
 )
 usb_fs_pkgs=(
     CONFIG_PACKAGE_kmod-fs-exfat=y
+    CONFIG_PACKAGE_kmod-fs-ext4=y
     CONFIG_PACKAGE_kmod-fs-ntfs3=y
     CONFIG_PACKAGE_kmod-fs-vfat=y
     CONFIG_PACKAGE_ntfs3-mount=y
@@ -124,17 +125,20 @@ REPO_BRANCH=main
 BUILD_DIR=fixture-build
 CONFIG_FRAGMENTS=fixture
 EOF
-printf 'CONFIG_TARGET_x86_64=y\nCONFIG_PACKAGE_luci-app-quickfile=y' >"$PROJECT/wrt_core/deconfig/fixture.config"
+printf 'CONFIG_TARGET_x86_64=y\nCONFIG_PACKAGE_luci-app-quickfile=y\nCONFIG_FIXTURE_OVERRIDE=n' >"$PROJECT/wrt_core/deconfig/fixture.config"
 BASE="$PROJECT/wrt_core/deconfig/common/compile_base.config"
-printf 'CONFIG_FIXTURE_BASE=y' >"$BASE"
+printf 'CONFIG_FIXTURE_BASE=y\nCONFIG_FIXTURE_OVERRIDE=y' >"$BASE"
 printf 'CONFIG_FIXTURE_FRAGMENT=y' >"$PROJECT/wrt_core/deconfig/common/fixture.config"
 run_debug fixture
 grep -qx 'CONFIG_FIXTURE_BASE=y' "$MAKE_RECORD.config"
 grep -qx 'CONFIG_FIXTURE_FRAGMENT=y' "$MAKE_RECORD.config"
+base_override_line=$(grep -nx 'CONFIG_FIXTURE_OVERRIDE=y' "$MAKE_RECORD.config" | cut -d: -f1)
+dev_override_line=$(grep -nx 'CONFIG_FIXTURE_OVERRIDE=n' "$MAKE_RECORD.config" | cut -d: -f1)
+[[ -n $base_override_line && -n $dev_override_line && $base_override_line -lt $dev_override_line ]]
 [[ ! -s "$MAKE_RECORD.luci" ]]
 grep -qx 'aarch64_cortex-a53' "$MAKE_RECORD.distfeeds"
 grep -qx 'x86_64' "$PROJECT/fixture-build/package/emortal/default-settings/files/99-distfeeds.conf"
-echo "PASS: fragments without trailing newlines and both defconfig hooks"
+echo "PASS: base-before-device override order, fragments without trailing newlines, and both defconfig hooks"
 
 mkdir "$PROJECT/action_build"
 (cd "$PROJECT/wrt_core" && bash ../build.sh fixture debug) >"$WORK/nested.log" 2>&1
