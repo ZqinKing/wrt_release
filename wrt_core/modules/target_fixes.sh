@@ -207,10 +207,9 @@ EOF
 
 fix_openssl_ktls() {
     local config_in="$BUILD_DIR/package/libs/openssl/Config.in"
-    if [ -f "$config_in" ]; then
+    if [ -f "$config_in" ] && grep -qE '^[[:space:]]*select PACKAGE_kmod-tls[[:space:]]*$' "$config_in"; then
         echo "正在更新 OpenSSL kTLS 配置..."
-        sed -i 's/select PACKAGE_kmod-tls/depends on PACKAGE_kmod-tls/g' "$config_in"
-        sed -i '/depends on PACKAGE_kmod-tls/a\\tdefault y if PACKAGE_kmod-tls' "$config_in"
+        sed -i 's/^\([[:space:]]*\)select PACKAGE_kmod-tls[[:space:]]*$/\1depends on PACKAGE_kmod-tls\n\1default y if PACKAGE_kmod-tls/' "$config_in"
     fi
 }
 

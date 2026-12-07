@@ -32,6 +32,7 @@ on:
           - x64_immwrt
           - supergateway_s20m_immwrt
           - nokia_040g_immwrt
+          - zte_zx27913x_zwrt
       add_fragments:
         required: false
         description: Add config fragments, comma separated
