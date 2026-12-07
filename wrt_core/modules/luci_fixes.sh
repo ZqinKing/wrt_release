@@ -54,7 +54,16 @@ update_vantage() {
     if [ -d "$BUILD_DIR/package/feeds/luci" ]; then
         find "$BUILD_DIR/package/feeds/luci" -mindepth 1 -maxdepth 1 -name "luci-theme-*" ! -name "luci-theme-vantage" -exec rm -rf -- {} +
     fi
-    rm -f "$BUILD_DIR/target/linux/zte/zx279133/base-files/etc/uci-defaults/99-zx279133-theme"
+    if is_zwrt_build; then
+        if [ -d "$BUILD_DIR/package" ]; then
+            find "$BUILD_DIR/package" -mindepth 1 -maxdepth 3 -name "luci-theme-*" ! -name "luci-theme-vantage" -prune -exec rm -rf -- {} +
+        fi
+        if [ -d "$BUILD_DIR/target/linux/zte/image" ]; then
+            find "$BUILD_DIR/target/linux/zte/image" -maxdepth 2 -type f -name "*.mk" \
+                -exec sed -i -E 's/\bluci-theme-bootstrap[[:space:]]+luci-theme-design\b/luci-theme-vantage/g; s/\bluci-theme-(bootstrap|design)\b/luci-theme-vantage/g' {} +
+        fi
+        rm -f "$BUILD_DIR/target/linux/zte/zx279133/base-files/etc/uci-defaults/99-zx279133-theme"
+    fi
     rm -rf "$dst_theme_path" "$dst_app_path"
     mkdir -p "$BUILD_DIR/feeds/luci/themes" "$BUILD_DIR/feeds/luci/applications"
     mv "$tmp_dir/luci-theme-vantage" "$dst_theme_path"

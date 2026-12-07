@@ -5,6 +5,10 @@ is_vikingyfy_owrt_build() {
     [[ "${REPO_URL:-}" == "https://github.com/VIKINGYFY/immortalwrt.git" && "${REPO_BRANCH:-}" == "owrt" ]]
 }
 
+is_zwrt_build() {
+    [[ "${REPO_URL:-}" == "https://github.com/fxfall/ZWRT.git" ]]
+}
+
 read_ini_by_key() {
     local key=$1
     awk -F"=" -v key="$key" '$1 == key {print $2}' "$INI_FILE"
