@@ -135,10 +135,15 @@ jobs:
           REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments }}
         run: ./build.sh ${{ inputs.model }}
 
-      - name: Get Kernel Verion
+      - name: Get Kernel Version
         run: |
           # 获取内核版本
-          echo "KVER=$(grep -oP "^kernel.*" ./firmware/*.manifest | grep -oP "[4-6]\.[0-9]{1,3}\.[0-9]{1,3}")" >> $GITHUB_ENV
+          KVER=$(awk '$1 == "kernel" && $2 == "-" { split($3, version, /[~+_-]/); print version[1] }' ./firmware/*.manifest | sort -u)
+          if [[ ! "$KVER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid or missing kernel version in firmware manifests: $KVER" >&2
+            exit 1
+          fi
+          echo "KVER=$KVER" >> "$GITHUB_ENV"
 
       - name: Cache Status
         run: |
