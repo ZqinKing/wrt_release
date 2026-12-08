@@ -1,0 +1,3 @@
+#!/bin/sh
+
+[ "${ACTION}" = "add" ] && [ -f /etc/board.json ] && /sbin/wifi config --hotplug

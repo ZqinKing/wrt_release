@@ -1,9 +1,24 @@
 #!/bin/sh
 
-board_name=$(cat /tmp/sysinfo/board_name)
 hotplug_mode=0
 wifi_config_changed=0
-[ "${1:-}" = "--hotplug" ] && hotplug_mode=1
+created_radios=""
+if [ "${1:-}" = "--hotplug" ]; then
+	hotplug_mode=1
+	shift
+	created_radios="$*"
+fi
+board_name=$(cat "${BOARD_NAME_FILE:-/tmp/sysinfo/board_name}" 2>/dev/null || true)
+[ "$hotplug_mode" != "1" ] || [ -n "$board_name" ] || board_name=$(jsonfilter -i "${BOARD_JSON_FILE:-/etc/board.json}" -e '@.model.id' 2>/dev/null || true)
+
+radio_in_created() {
+	local target="radio$1"
+	local item
+	for item in $created_radios; do
+		[ "$item" = "$target" ] && return 0
+	done
+	return 1
+}
 
 wifi_radio_ready() {
 	local radio=$1
@@ -19,34 +34,39 @@ configure_wifi() {
 	local ssid=$5
 	local key=$6
 	local encryption=${7:-"psk2+ccmp"} # 新增 encryption 参数，如果为空则默认为 psk2+ccmp
-	if [ "$hotplug_mode" = "1" ] && ! wifi_radio_ready "$radio"; then
-		return 0
-	fi
-	local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
-	if [ -n "$now_encryption" ] && [ "$now_encryption" != "none" ]; then
-		local now_ssid=$(uci -q get wireless.default_radio${radio}.ssid)
-		local now_key=$(uci -q get wireless.default_radio${radio}.key)
-		local use_local_defaults=0
-
-		if [ "$now_encryption" = "$encryption" ] && [ "$now_key" = "$key" ]; then
-			if [ "$now_ssid" = "OWRT" ]; then
-				use_local_defaults=1
-			elif [ "$(uci -q get router-tool.radio${radio}.defaults_done)" = "1" ]; then
-				local default_hostname=$(uci -q get system.@system[0].hostname)
-				local board_vendor=$(printf '%s\n' "${board_name%%,*}" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
-				default_hostname=${default_hostname:-"OWRT"}
-				case "$now_ssid" in
-					"$default_hostname-$board_vendor-2.4G"|\
-					"$default_hostname-$board_vendor-5.2G"|\
-					"$default_hostname-$board_vendor-5.8G"|\
-					"$default_hostname-$board_vendor-6G")
-						use_local_defaults=1
-						;;
-				esac
-			fi
+	if [ "$hotplug_mode" = "1" ]; then
+		if ! radio_in_created "$radio" || ! wifi_radio_ready "$radio"; then
+			return 0
 		fi
+		uci -q delete wireless.radio${radio}.auto_htmode
+		uci -q delete wireless.radio${radio}.channels
+	else
+		local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
+		if [ -n "$now_encryption" ] && [ "$now_encryption" != "none" ]; then
+			local now_ssid=$(uci -q get wireless.default_radio${radio}.ssid)
+			local now_key=$(uci -q get wireless.default_radio${radio}.key)
+			local use_local_defaults=0
 
-		[ "$use_local_defaults" = "1" ] || return 0
+			if [ "$now_encryption" = "$encryption" ] && [ "$now_key" = "$key" ]; then
+				if [ "$now_ssid" = "OWRT" ]; then
+					use_local_defaults=1
+				elif [ "$(uci -q get router-tool.radio${radio}.defaults_done)" = "1" ]; then
+					local default_hostname=$(uci -q get system.@system[0].hostname)
+					local board_vendor=$(printf '%s\n' "${board_name%%,*}" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
+					default_hostname=${default_hostname:-"OWRT"}
+					case "$now_ssid" in
+						"$default_hostname-$board_vendor-2.4G"|\
+						"$default_hostname-$board_vendor-5.2G"|\
+						"$default_hostname-$board_vendor-5.8G"|\
+						"$default_hostname-$board_vendor-6G")
+							use_local_defaults=1
+							;;
+					esac
+				fi
+			fi
+
+			[ "$use_local_defaults" = "1" ] || return 0
+		fi
 	fi
 	uci -q batch <<EOF
 set wireless.radio${radio}.channel="${channel}"
@@ -77,16 +97,21 @@ configure_wifi7() {
 	local ssid=$5
 	local key=$6
 	local encryption=${7:-"psk2"} # 新增 encryption 参数，如果为空则默认为 psk2
-	if [ "$hotplug_mode" = "1" ] && ! wifi_radio_ready "$radio"; then
-		return 0
-	fi
-	local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
 	local bandmode=$(uci -q get wireless.radio${radio}.band)
-	if [ "$bandmode" = "6g" ] && [ "$now_encryption" = "$encryption" ]; then
-		return 0
-	fi
-	if [ "$bandmode" != "6g" ] && [ -n "$now_encryption" ] && [ "$now_encryption" != "none" ]; then
-		return 0
+	if [ "$hotplug_mode" = "1" ]; then
+		if ! radio_in_created "$radio" || ! wifi_radio_ready "$radio"; then
+			return 0
+		fi
+		uci -q delete wireless.radio${radio}.auto_htmode
+		uci -q delete wireless.radio${radio}.channels
+	else
+		local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
+		if [ "$bandmode" = "6g" ] && [ "$now_encryption" = "$encryption" ]; then
+			return 0
+		fi
+		if [ "$bandmode" != "6g" ] && [ -n "$now_encryption" ] && [ "$now_encryption" != "none" ]; then
+			return 0
+		fi
 	fi
 	uci -q batch <<EOF
 set wireless.radio${radio}.channel="${channel}"
@@ -171,7 +196,7 @@ gemtek_w1701k_wifi_cfg() {
 	configure_wifi7 0 1 EHT20 23 'Gemtek_W1701K' '12345678'
 	configure_wifi7 1 44 EHT160 23 'Gemtek_W1701K_5G' '12345678'
 	configure_wifi7 2 1 EHT320 23 'Gemtek_W1701K_6G' '12345678' 'sae'
-	if [ "$hotplug_mode" != "1" ] || wifi_radio_ready 2; then
+	if [ "$hotplug_mode" != "1" ] || { radio_in_created 2 && wifi_radio_ready 2; }; then
 		uci set wireless.radio2.disabled='1'
 		wifi_config_changed=1
 	fi
@@ -235,7 +260,10 @@ esac
 
 if [ "$hotplug_mode" = "1" ]; then
 	if [ "$wifi_config_changed" = "1" ]; then
-		uci commit wireless
+		if ! uci commit wireless; then
+			uci -q revert wireless
+			exit 1
+		fi
 	fi
 else
 	uci commit wireless

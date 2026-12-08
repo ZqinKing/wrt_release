@@ -15,3 +15,20 @@ Run `bash tests/feed_sync.sh` for the offline root/sparse synchronization cases.
 Run `bash tests/feed_index.sh /path/to/immortalwrt` with an upstream tree containing include, scripts, config, target, package, tools, toolchain and the root Makefiles. This runs real feed scanning and installation without compiling firmware.
 The HomeProxy, AdGuardHome, TCPing and CUPS Makefiles and LuCI rules are real inputs. Unchanged external catalogs use dependency doubles; their package implementations are outside this test.
 `UPDATE_SCRIPT`, `CUSTOM_FEED_MODULE` and `FEED_SYNC_MODULE` support mutated copies without editing production files. `EVIDENCE_DIR` retains the generated index.
+
+## VIKINGYFY ImmortalWrt Wi-Fi source fixtures
+
+These fixtures are immutable upstream inputs for the VIKINGYFY `owrt` source
+isolation and zero-fuzz patch tests.
+
+- Source: `VIKINGYFY/immortalwrt` branch `owrt`, commit
+  `b516c96c4410dabd3949ed5bbc29535d61f94c0c`.
+- `vikingyfy-owrt-mac80211.uc`:
+  `package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc`,
+  blob `f39d218a346ae22d86f52c7be4e1e0c77f1f14cb`.
+- `vikingyfy-owrt-10-wifi-detect`:
+  `package/network/config/wifi-scripts/files/etc/hotplug.d/ieee80211/10-wifi-detect`,
+  blob `1be470a438d365f3b5da51ba6d0769ea336f8641`.
+
+The VIKINGYFY patch test copies these files unchanged before invoking the real
+`fix_default_set()` branch and verifies the hotplug script remains byte-identical.
