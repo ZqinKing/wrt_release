@@ -13,7 +13,7 @@ THEME_SET=vantage
 source "${COMMON_MODULE_PATH:-$BASE_PATH/modules/lib/common.sh}"
 source "$BASE_PATH/modules/default_settings.sh"
 source "$BASE_PATH/modules/target_fixes.sh"
-source "$BASE_PATH/modules/service_fixes.sh"
+source "${SERVICE_FIXES_MODULE:-$BASE_PATH/modules/service_fixes.sh}"
 validate_runtime_files
 
 check_install() {
@@ -41,6 +41,43 @@ check_install pbr/pbr.user.cmcc package/feeds/packages/pbr/files/usr/share/pbr/p
 check_install pbr/pbr.user.cmcc6 package/feeds/packages/pbr/files/usr/share/pbr/pbr.user.cmcc6 644
 check_install misc/tempinfo package/emortal/autocore/files/tempinfo 600
 echo "PASS: eight runtime files retain their installed content and modes"
+
+PBR124_DIR="$WORK/build-pbr-124"
+mkdir -p "$PBR124_DIR/package/feeds/packages/pbr/files/etc/config"
+cp "$ROOT/tests/fixtures/pbr-1.2.4.Makefile" "$PBR124_DIR/package/feeds/packages/pbr/Makefile"
+cp "$ROOT/tests/fixtures/pbr-1.2.4.config" "$PBR124_DIR/package/feeds/packages/pbr/files/etc/config/pbr"
+(
+    BUILD_DIR="$PBR124_DIR"
+    install_pbr_cmcc
+    install_pbr_cmcc
+)
+[[ $(grep -Fc "pbr.user.cmcc " "$PBR124_DIR/package/feeds/packages/pbr/Makefile") == 1 ]]
+[[ $(grep -Fc "pbr.user.cmcc6 " "$PBR124_DIR/package/feeds/packages/pbr/Makefile") == 1 ]]
+[[ $(grep -Fc "option path '/usr/share/pbr/pbr.user.cmcc'" "$PBR124_DIR/package/feeds/packages/pbr/files/etc/config/pbr") == 1 ]]
+[[ $(grep -Fc "option path '/usr/share/pbr/pbr.user.cmcc6'" "$PBR124_DIR/package/feeds/packages/pbr/files/etc/config/pbr") == 1 ]]
+echo "PASS: install_pbr_cmcc injects idempotently into real pbr 1.2.4-2 Makefile and .uc config"
+
+PBR122_DIR="$WORK/build-pbr-122"
+mkdir -p "$PBR122_DIR/package/feeds/packages/pbr/files/etc/config"
+sed 's/pbr\.user\.netflix\.uc/pbr.user.netflix/g' "$ROOT/tests/fixtures/pbr-1.2.4.config" \
+    >"$PBR122_DIR/package/feeds/packages/pbr/files/etc/config/pbr"
+(
+    BUILD_DIR="$PBR122_DIR"
+    install_pbr_cmcc
+)
+[[ $(grep -Fc "option path '/usr/share/pbr/pbr.user.cmcc'" "$PBR122_DIR/package/feeds/packages/pbr/files/etc/config/pbr") == 1 ]]
+echo "PASS: install_pbr_cmcc preserves legacy non-.uc netflix config anchor compatibility"
+
+PBR_DRIFT_DIR="$WORK/build-pbr-drift"
+mkdir -p "$PBR_DRIFT_DIR/package/feeds/packages/pbr/files/etc/config"
+grep -v "pbr.user.netflix" "$ROOT/tests/fixtures/pbr-1.2.4.config" \
+    >"$PBR_DRIFT_DIR/package/feeds/packages/pbr/files/etc/config/pbr"
+if (BUILD_DIR="$PBR_DRIFT_DIR" install_pbr_cmcc) >"$WORK/pbr-drift.log" 2>&1; then
+    echo "FAIL: missing netflix config anchor was accepted silently" >&2
+    exit 1
+fi
+grep -q '未能在 PBR 默认配置中定位' "$WORK/pbr-drift.log"
+echo "PASS: install_pbr_cmcc fails fast when config anchor is missing"
 
 write_owrt_wifi_fixtures() {
     local hotplug_path="$1"

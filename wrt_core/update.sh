@@ -106,6 +106,7 @@ stage_pre_install_source_fixes() {
     fix_rust_compile_error
     update_smartdns
     update_mwan3_fw4
+    update_pbr
     update_diskman
     update_dockerman
     set_nginx_default_config
@@ -138,7 +139,6 @@ stage_post_install_package_fixes() {
     fix_netfilter_kmod_clash
     fix_quectel_cm
     install_pbr_cmcc
-    fix_pbr_ip_forward
 }
 
 main() {

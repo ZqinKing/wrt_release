@@ -244,3 +244,36 @@ fix_miniupnpd() {
         install -Dm644 "$BASE_PATH/patches/$patch_file" "$miniupnpd_dir/patches/$patch_file"
     fi
 }
+
+update_pbr() {
+    local pbr_dir="$BUILD_DIR/feeds/packages/net/pbr"
+    local luci_pbr_dir="$BUILD_DIR/feeds/luci/applications/luci-app-pbr"
+    local pbr_repo="https://github.com/openwrt/packages.git"
+    local luci_repo="https://github.com/openwrt/luci.git"
+    local upstream_branch="master"
+
+    if [ ! -d "$pbr_dir" ] && [ ! -d "$luci_pbr_dir" ]; then
+        return 0
+    fi
+
+    echo "正在成对同步上游 OpenWrt master 最新快照版 PBR 与 LuCI 界面..."
+    if ! sync_sparse_packages_to_feed_dir \
+        "$pbr_repo" \
+        "$upstream_branch" \
+        "$BUILD_DIR/feeds/packages" \
+        "openwrt/packages" \
+        "net/pbr"; then
+        echo "错误：同步 pbr 到 $upstream_branch 分支失败" >&2
+        return 1
+    fi
+
+    if ! sync_sparse_packages_to_feed_dir \
+        "$luci_repo" \
+        "$upstream_branch" \
+        "$BUILD_DIR/feeds/luci" \
+        "openwrt/luci" \
+        "applications/luci-app-pbr"; then
+        echo "错误：同步 luci-app-pbr 到 $upstream_branch 分支失败" >&2
+        return 1
+    fi
+}

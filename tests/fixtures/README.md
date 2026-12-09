@@ -32,3 +32,15 @@ isolation and zero-fuzz patch tests.
 
 The VIKINGYFY patch test copies these files unchanged before invoking the real
 `fix_default_set()` branch and verifies the hotplug script remains byte-identical.
+
+## OpenWrt PBR 1.2.4-2 fixtures
+
+These fixtures are immutable upstream inputs for verifying `install_pbr_cmcc()`
+against `pbr 1.2.4-2` (where the Netflix user include moved to `.uc`).
+
+- Source: `openwrt/packages` branch `master`, commit
+  `29ddb79f928677fe7f3b7ddd2a75b280b89ea334`, captured on 2026-12-09.
+- `pbr-1.2.4.Makefile`: `net/pbr/Makefile`,
+  blob `a9378c47ca031d0b6621c5b4d9d172069b7885fb`.
+- `pbr-1.2.4.config`: `net/pbr/files/etc/config/pbr`,
+  blob `2fae9ee166ed71e49550bf226bf17f2af5333435`.

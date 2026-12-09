@@ -61,6 +61,10 @@ install_pbr_cmcc() {
                 sed -i '/pbr.user.netflix.*\$(1)/a\
 	$(INSTALL_DATA) ./files/usr/share/pbr/pbr.user.cmcc $(1)/usr/share/pbr/pbr.user.cmcc\
 	$(INSTALL_DATA) ./files/usr/share/pbr/pbr.user.cmcc6 $(1)/usr/share/pbr/pbr.user.cmcc6' "$pbr_makefile"
+                if ! grep -q "pbr.user.cmcc" "$pbr_makefile"; then
+                    echo "错误：未能在 PBR Makefile 中定位 pbr.user.netflix 安装锚点" >&2
+                    return 1
+                fi
             fi
         fi
     fi
@@ -68,7 +72,7 @@ install_pbr_cmcc() {
     if [ -f "$pbr_conf" ]; then
         if ! grep -q "pbr.user.cmcc" "$pbr_conf"; then
             echo "正在添加 PBR CMCC 配置条目..."
-            sed -i "/option path '\/usr\/share\/pbr\/pbr.user.netflix'/,/option enabled '0'/{
+            sed -i "/option path '\/usr\/share\/pbr\/pbr\.user\.netflix\(\.uc\)\?'/,/option enabled '0'/{
                 /option enabled '0'/a\\
 \\
 config include\\
@@ -79,46 +83,11 @@ config include\\
 	option path '/usr/share/pbr/pbr.user.cmcc6'\\
 	option enabled '0'
             }" "$pbr_conf"
+            if ! grep -q "pbr.user.cmcc" "$pbr_conf"; then
+                echo "错误：未能在 PBR 默认配置中定位 pbr.user.netflix(.uc) 锚点" >&2
+                return 1
+            fi
         fi
-    fi
-}
-
-fix_pbr_ip_forward() {
-    local pbr_pkg_dir="$BUILD_DIR/package/feeds/packages/pbr"
-    local pbr_init_script="$pbr_pkg_dir/files/etc/init.d/pbr"
-
-    if [ ! -d "$pbr_pkg_dir" ]; then
-        echo "PBR package directory not found: $pbr_pkg_dir"
-        return 1
-    fi
-
-    if [ ! -f "$pbr_init_script" ]; then
-        echo "PBR init script not found: $pbr_init_script"
-        return 1
-    fi
-
-    # 已包含 enabled 判断时无需重复修正。
-    if grep -q '\[ -n "$enabled" \] && \[ -n "$strict_enforcement" \]' "$pbr_init_script"; then
-        echo "PBR IP Forward fix already applied"
-        return 0
-    fi
-
-    # 上游代码已变化时直接跳过。
-    if ! grep -q '\[ -n "$strict_enforcement" \] && \[ "$(cat /proc/sys/net/ipv4/ip_forward)"' "$pbr_init_script"; then
-        echo "PBR IP Forward: 未找到需要修复的代码，可能上游已修复或此版本无此问题"
-        return 0
-    fi
-
-    echo "正在应用 PBR IP Forward 修复..."
-    # strict_enforcement 生效前先确认 pbr 已启用。
-    sed -i 's/\[ -n "\$strict_enforcement" \] && \[ "\$(cat \/proc\/sys\/net\/ipv4\/ip_forward)"/\[ -n "\$enabled" \] \&\& \[ -n "\$strict_enforcement" \] \&\& \[ "\$(cat \/proc\/sys\/net\/ipv4\/ip_forward)"/' "$pbr_init_script"
-
-    if grep -q '\[ -n "$enabled" \] && \[ -n "$strict_enforcement" \]' "$pbr_init_script"; then
-        echo "PBR IP Forward 修复应用成功"
-        return 0
-    else
-        echo "修复应用失败：未找到预期的修复内容"
-        return 1
     fi
 }
 
