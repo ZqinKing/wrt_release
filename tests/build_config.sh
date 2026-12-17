@@ -51,12 +51,22 @@ for ini in "$PROJECT"/wrt_core/compilecfg/*.ini; do
 done
 echo "PASS: $count device configurations have valid append boundaries"
 
+assert_absent() {
+    if grep -qx "$1" "$MAKE_RECORD.config"; then
+        echo "FAIL: unexpected config entry: $1" >&2
+        exit 1
+    fi
+}
+
 shared_storage_pkgs=(
     CONFIG_PACKAGE_sgdisk=y
     CONFIG_PACKAGE_resize2fs=y
+)
+trimmed_storage_pkgs=(
     CONFIG_PACKAGE_smartmontools-drivedb=y
     CONFIG_PACKAGE_luci-app-diskman=y
     CONFIG_PACKAGE_luci-app-samba4=y
+    CONFIG_PACKAGE_luci-app-quickfile=y
 )
 usb_fs_pkgs=(
     CONFIG_PACKAGE_kmod-fs-exfat=y
@@ -66,56 +76,60 @@ usb_fs_pkgs=(
     CONFIG_PACKAGE_ntfs3-mount=y
 )
 
-# USB-only device keeps USB + external FS mounts + shared storage, without eMMC/nginx hook
 run_debug cudy_tr3000_immwrt
 grep -qx 'CONFIG_PACKAGE_kmod-usb-storage=y' "$MAKE_RECORD.config"
 grep -qx 'CONFIG_PACKAGE_usbmuxd=y' "$MAKE_RECORD.config"
 for pkg in "${shared_storage_pkgs[@]}" "${usb_fs_pkgs[@]}"; do
     grep -qx "$pkg" "$MAKE_RECORD.config"
 done
-! grep -qx 'CONFIG_PACKAGE_luci-app-emmc-health=y' "$MAKE_RECORD.config"
-! grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$MAKE_RECORD.config"
+assert_absent 'CONFIG_PACKAGE_luci-app-emmc-health=y'
+for pkg in "${trimmed_storage_pkgs[@]}"; do
+    assert_absent "$pkg"
+done
 grep -q 'luci-light' "$MAKE_RECORD.luci"
 
-# Pure eMMC device enables eMMC + shared storage + nginx hook, without explicit USB/FS mount lines
 run_debug jdcloud_ax6000_immwrt
 grep -qx 'CONFIG_PACKAGE_luci-app-emmc-health=y' "$MAKE_RECORD.config"
-grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$MAKE_RECORD.config"
 for pkg in "${shared_storage_pkgs[@]}"; do
     grep -qx "$pkg" "$MAKE_RECORD.config"
 done
-! grep -qx 'CONFIG_PACKAGE_kmod-usb-storage=y' "$MAKE_RECORD.config"
-for pkg in "${usb_fs_pkgs[@]}"; do
-    ! grep -qx "$pkg" "$MAKE_RECORD.config"
+assert_absent 'CONFIG_PACKAGE_kmod-usb-storage=y'
+for pkg in "${usb_fs_pkgs[@]}" "${trimmed_storage_pkgs[@]}"; do
+    assert_absent "$pkg"
 done
-[[ ! -s "$MAKE_RECORD.luci" ]]
+grep -q 'luci-light' "$MAKE_RECORD.luci"
 
-# USB+eMMC device (cmcc_rax3000m_immwrt) keeps shared storage when either fragment is removed
 run_debug cmcc_rax3000m_immwrt
 grep -qx 'CONFIG_PACKAGE_kmod-usb-storage=y' "$MAKE_RECORD.config"
 grep -qx 'CONFIG_PACKAGE_luci-app-emmc-health=y' "$MAKE_RECORD.config"
-grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$MAKE_RECORD.config"
-[[ ! -s "$MAKE_RECORD.luci" ]]
+for pkg in "${shared_storage_pkgs[@]}" "${usb_fs_pkgs[@]}"; do
+    grep -qx "$pkg" "$MAKE_RECORD.config"
+done
+for pkg in "${trimmed_storage_pkgs[@]}"; do
+    assert_absent "$pkg"
+done
+grep -q 'luci-light' "$MAKE_RECORD.luci"
 
 (cd "$PROJECT" && REMOVE_CONFIG_FRAGMENTS=usb bash ./build.sh cmcc_rax3000m_immwrt debug) >"$WORK/rm-usb.log" 2>&1
-! grep -qx 'CONFIG_PACKAGE_kmod-usb-storage=y' "$MAKE_RECORD.config"
-for pkg in "${usb_fs_pkgs[@]}"; do
-    ! grep -qx "$pkg" "$MAKE_RECORD.config"
+assert_absent 'CONFIG_PACKAGE_kmod-usb-storage=y'
+for pkg in "${usb_fs_pkgs[@]}" "${trimmed_storage_pkgs[@]}"; do
+    assert_absent "$pkg"
 done
 grep -qx 'CONFIG_PACKAGE_luci-app-emmc-health=y' "$MAKE_RECORD.config"
-grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$MAKE_RECORD.config"
 for pkg in "${shared_storage_pkgs[@]}"; do
     grep -qx "$pkg" "$MAKE_RECORD.config"
 done
-[[ ! -s "$MAKE_RECORD.luci" ]]
+grep -q 'luci-light' "$MAKE_RECORD.luci"
 
 (cd "$PROJECT" && REMOVE_CONFIG_FRAGMENTS=emmc bash ./build.sh cmcc_rax3000m_immwrt debug) >"$WORK/rm-emmc.log" 2>&1
 grep -qx 'CONFIG_PACKAGE_kmod-usb-storage=y' "$MAKE_RECORD.config"
 for pkg in "${shared_storage_pkgs[@]}" "${usb_fs_pkgs[@]}"; do
     grep -qx "$pkg" "$MAKE_RECORD.config"
 done
-! grep -qx 'CONFIG_PACKAGE_luci-app-emmc-health=y' "$MAKE_RECORD.config"
-! grep -qx 'CONFIG_PACKAGE_luci-app-quickfile=y' "$MAKE_RECORD.config"
+assert_absent 'CONFIG_PACKAGE_luci-app-emmc-health=y'
+for pkg in "${trimmed_storage_pkgs[@]}"; do
+    assert_absent "$pkg"
+done
 grep -q 'luci-light' "$MAKE_RECORD.luci"
 echo "PASS: USB-only, eMMC-only, and USB+eMMC partial-removal assembly contracts"
 
