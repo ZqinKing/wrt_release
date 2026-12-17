@@ -196,6 +196,7 @@ source "$BASE_PATH/modules/lib/common.sh"
 source "$BASE_PATH/modules/config.sh"
 source "$BASE_PATH/modules/container_build.sh"
 source "$BASE_PATH/modules/post_config_fixes.sh"
+source "$BASE_PATH/modules/netfilter_fixes.sh"
 if [[ ! -f "$BASE_CONFIG_FILE" ]]; then
     echo "Base config not found: $BASE_CONFIG_FILE" >&2
     exit 1
@@ -240,6 +241,7 @@ BUILD_ROOT="$BUILD_DIR"
 "$BASE_PATH/update.sh" "$REPO_URL" "$REPO_BRANCH" "$BUILD_ROOT" "$COMMIT_HASH"
 
 apply_config
+install_mt7621_ppe_wan_bridge_flow_offload_patch
 print_config_fragment_summary
 remove_uhttpd_dependency
 

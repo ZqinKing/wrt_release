@@ -7,7 +7,7 @@ trap 'rm -rf "$WORK"' EXIT
 PROJECT="$WORK/project"
 mkdir -p "$PROJECT/wrt_core" "$WORK/bin"
 cp "$ROOT/build.sh" "$PROJECT/"
-cp -a "$ROOT/wrt_core/compilecfg" "$ROOT/wrt_core/deconfig" "$ROOT/wrt_core/modules" "$PROJECT/wrt_core/"
+cp -a "$ROOT/wrt_core/compilecfg" "$ROOT/wrt_core/deconfig" "$ROOT/wrt_core/modules" "$ROOT/wrt_core/patches" "$PROJECT/wrt_core/"
 export RECORD="$WORK/update-argument" MAKE_RECORD="$WORK/make-record"
 export PATH="$WORK/bin:$PATH"
 
@@ -19,8 +19,11 @@ build_dir=$3
 [[ $build_dir == /* ]] || build_dir="$PWD/$build_dir"
 mkdir -p "$build_dir/feeds/luci/collections/luci"
 mkdir -p "$build_dir/package/emortal/default-settings/files"
+mkdir -p "$build_dir/package/network/config/firewall4"
+mkdir -p "$build_dir/target/linux/ramips/patches-6.12"
 printf 'LUCI_DEPENDS:=+luci-light\n' >"$build_dir/feeds/luci/collections/luci/Makefile"
 printf 'aarch64_cortex-a53\n' >"$build_dir/package/emortal/default-settings/files/99-distfeeds.conf"
+printf 'PKG_SOURCE_DATE:=2025-03-17\nPKG_SOURCE_VERSION:=b6e5157527d361f99ad52eaa6da273cb0f2dfd59\n' >"$build_dir/package/network/config/firewall4/Makefile"
 EOF
 chmod +x "$PROJECT/wrt_core/update.sh"
 cat >"$WORK/bin/make" <<'EOF'
