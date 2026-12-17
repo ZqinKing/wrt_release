@@ -1,0 +1,179 @@
+Subject: [PATCH] netfilter: preserve the L2 path for bridged flowtable entries
+
+br_netfilter attaches a fake route to unchanged bridged packets.  The
+flowtable must not use that route for neighbour transmission: its next-hop
+address is then taken from the remote IP tuple, causing ARP requests for
+public addresses.  A flowtable entry for such a packet also uses the routed
+software fast path, which rewrites the Ethernet source and decrements TTL.
+
+Use the physical bridge ingress/egress devices and the packet's Ethernet
+addresses for both directions of a fake-route flow.  Keep the flow's IP and
+transport tuple for nftables policy and PPE matching, while leaving TTL or
+hop-limit unchanged in the software fast path.  If the bridge metadata is
+incomplete, or the flow is NATed, do not offload it.
+
+---
+diff --git a/include/net/netfilter/nf_flow_table.h b/include/net/netfilter/nf_flow_table.h
+--- a/include/net/netfilter/nf_flow_table.h
++++ b/include/net/netfilter/nf_flow_table.h
+@@ -170,6 +170,7 @@
+ 	NF_FLOW_HW_DEAD,
+ 	NF_FLOW_HW_BIDIRECTIONAL,
+ 	NF_FLOW_HW_ESTABLISHED,
++	NF_FLOW_BRIDGED,
+ };
+ 
+ enum flow_offload_type {
+diff --git a/net/netfilter/nf_flow_table_ip.c b/net/netfilter/nf_flow_table_ip.c
+--- a/net/netfilter/nf_flow_table_ip.c
++++ b/net/netfilter/nf_flow_table_ip.c
+@@ -423,7 +423,8 @@
+ 	iph = ip_hdr(skb);
+ 	nf_flow_nat_ip(flow, skb, thoff, dir, iph);
+ 
+-	ip_decrease_ttl(iph);
++	if (!test_bit(NF_FLOW_BRIDGED, &flow->flags))
++		ip_decrease_ttl(iph);
+ 	skb_clear_tstamp(skb);
+ 
+ 	if (flow_table->flags & NF_FLOWTABLE_COUNTER)
+@@ -706,7 +707,8 @@
+ 	ip6h = ipv6_hdr(skb);
+ 	nf_flow_nat_ipv6(flow, skb, dir, ip6h);
+ 
+-	ip6h->hop_limit--;
++	if (!test_bit(NF_FLOW_BRIDGED, &flow->flags))
++		ip6h->hop_limit--;
+ 	skb_clear_tstamp(skb);
+ 
+ 	if (flow_table->flags & NF_FLOWTABLE_COUNTER)
+diff --git a/net/netfilter/nft_flow_offload.c b/net/netfilter/nft_flow_offload.c
+--- a/net/netfilter/nft_flow_offload.c
++++ b/net/netfilter/nft_flow_offload.c
+@@ -4,6 +4,7 @@
+ #include <linux/init.h>
+ #include <linux/netlink.h>
+ #include <linux/netfilter.h>
++#include <linux/netfilter_bridge.h>
+ #include <linux/workqueue.h>
+ #include <linux/spinlock.h>
+ #include <linux/netfilter/nf_conntrack_common.h>
+@@ -227,16 +228,67 @@
+ 	}
+ }
+ 
++#if IS_ENABLED(CONFIG_BRIDGE_NETFILTER)
++static bool nft_flow_route_bridged(const struct nft_pktinfo *pkt,
++				   struct nf_flow_route *route,
++				   enum ip_conntrack_dir dir,
++				   struct nft_flowtable *ft)
++{
++	const struct nf_bridge_info *nf_bridge;
++	const struct ethhdr *eth;
++	struct net_device *indev;
++	struct net_device *outdev;
++	u32 in_ifindex, out_ifindex;
++
++	nf_bridge = nf_bridge_info_get(pkt->skb);
++	if (!nf_bridge || !nf_bridge->physinif || !nf_bridge->physoutdev ||
++	    !skb_mac_header_was_set(pkt->skb))
++		return false;
++
++	indev = dev_get_by_index_rcu(nft_net(pkt), nf_bridge->physinif);
++	outdev = nf_bridge->physoutdev;
++	if (!indev || !nft_flowtable_find_dev(indev, ft) ||
++	    !nft_flowtable_find_dev(outdev, ft))
++		return false;
++
++	eth = eth_hdr(pkt->skb);
++	if (!is_valid_ether_addr(eth->h_source) ||
++	    !is_valid_ether_addr(eth->h_dest))
++		return false;
++
++	in_ifindex = indev->ifindex;
++	out_ifindex = outdev->ifindex;
++
++	route->tuple[dir].in.ifindex = in_ifindex;
++	route->tuple[dir].out.ifindex = out_ifindex;
++	route->tuple[dir].out.hw_ifindex = out_ifindex;
++	ether_addr_copy(route->tuple[dir].out.h_source, eth->h_source);
++	ether_addr_copy(route->tuple[dir].out.h_dest, eth->h_dest);
++	route->tuple[dir].xmit_type = FLOW_OFFLOAD_XMIT_DIRECT;
++
++	route->tuple[!dir].in.ifindex = out_ifindex;
++	route->tuple[!dir].out.ifindex = in_ifindex;
++	route->tuple[!dir].out.hw_ifindex = in_ifindex;
++	ether_addr_copy(route->tuple[!dir].out.h_source, eth->h_dest);
++	ether_addr_copy(route->tuple[!dir].out.h_dest, eth->h_source);
++	route->tuple[!dir].xmit_type = FLOW_OFFLOAD_XMIT_DIRECT;
++
++	return true;
++}
++#endif
++
+ static int nft_flow_route(const struct nft_pktinfo *pkt,
+ 			  const struct nf_conn *ct,
+ 			  struct nf_flow_route *route,
+ 			  enum ip_conntrack_dir dir,
+-			  struct nft_flowtable *ft)
++			  struct nft_flowtable *ft,
++			  bool *bridged)
+ {
+ 	struct dst_entry *this_dst = skb_dst(pkt->skb);
+ 	struct dst_entry *other_dst = NULL;
+ 	struct flowi fl;
+ 
++	*bridged = false;
+ 	memset(&fl, 0, sizeof(fl));
+ 	switch (nft_pf(pkt)) {
+ 	case NFPROTO_IPV4:
+@@ -271,8 +323,22 @@
+ 	nft_default_forward_path(route, this_dst, dir);
+ 	nft_default_forward_path(route, other_dst, !dir);
+ 
+-	if (route->tuple[dir].xmit_type	== FLOW_OFFLOAD_XMIT_NEIGH &&
+-	    route->tuple[!dir].xmit_type == FLOW_OFFLOAD_XMIT_NEIGH) {
++	if (this_dst->flags & DST_FAKE_RTABLE) {
++#if IS_ENABLED(CONFIG_BRIDGE_NETFILTER)
++		if ((ct->status & IPS_NAT_MASK) ||
++		    !nft_flow_route_bridged(pkt, route, dir, ft)) {
++			dst_release(this_dst);
++			dst_release(other_dst);
++			return -ENOENT;
++		}
++		*bridged = true;
++#else
++		dst_release(this_dst);
++		dst_release(other_dst);
++		return -ENOENT;
++#endif
++	} else if (route->tuple[dir].xmit_type == FLOW_OFFLOAD_XMIT_NEIGH &&
++		   route->tuple[!dir].xmit_type == FLOW_OFFLOAD_XMIT_NEIGH) {
+ 		nft_dev_forward_path(route, ct, dir, ft);
+ 		nft_dev_forward_path(route, ct, !dir, ft);
+ 	}
+@@ -317,6 +383,7 @@
+ 	enum ip_conntrack_info ctinfo;
+ 	struct flow_offload *flow;
+ 	enum ip_conntrack_dir dir;
++	bool bridged;
+ 	struct nf_conn *ct;
+ 	int ret;
+ 
+@@ -365,6 +432,6 @@
+ 
+ 	dir = CTINFO2DIR(ctinfo);
+-	if (nft_flow_route(pkt, ct, &route, dir, priv->flowtable) < 0)
++	if (nft_flow_route(pkt, ct, &route, dir, priv->flowtable, &bridged) < 0)
+ 		goto err_flow_route;
+ 
+ 	flow = flow_offload_alloc(ct);
+@@ -373,6 +440,8 @@
+ 		goto err_flow_alloc;
+ 
+ 	flow_offload_route_init(flow, &route);
++	if (bridged)
++		__set_bit(NF_FLOW_BRIDGED, &flow->flags);
+ 	if (tcph)
+ 		flow_offload_ct_tcp(ct);
+ 

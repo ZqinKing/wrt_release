@@ -1,6 +1,66 @@
 #!/usr/bin/env bash
 # Netfilter 内核模块拆分与依赖兼容。
 
+install_mt7621_ppe_wan_bridge_flow_offload_patch() {
+    local build_root="${BUILD_ROOT:-$BUILD_DIR}"
+    local config_file="$build_root/.config"
+    local firewall_dir="$build_root/package/network/config/firewall4"
+    local makefile="$firewall_dir/Makefile"
+    local patch_file="$BASE_PATH/patches/firewall4/002-mt7621-ppe-wan-bridge-flow-offload.patch"
+    local kernel_patch="$BASE_PATH/patches/ramips/950-001-netfilter-preserve-bridged-flowtable-path.patch"
+    local kernel_patch_dir="$build_root/target/linux/ramips/patches-6.12"
+    local source_date
+    local source_version
+
+    if [[ ! -f "$config_file" ]] ||
+        ! grep -q '^CONFIG_TARGET_ramips_mt7621=y$' "$config_file"; then
+        return 0
+    fi
+
+    if [[ "${REPO_BRANCH:-}" != "openwrt-25.12" ]]; then
+        echo "MT7621 PPE/WAN bridge flow offload patch requires branch openwrt-25.12, got ${REPO_BRANCH:-unset}" >&2
+        return 1
+    fi
+
+    if [[ ! -f "$makefile" ]]; then
+        echo "Firewall4 Makefile not found: $makefile" >&2
+        return 1
+    fi
+
+    if [[ ! -f "$patch_file" ]]; then
+        echo "MT7621 PPE/WAN bridge flow offload patch not found: $patch_file" >&2
+        return 1
+    fi
+
+    source_date=$(awk -F':=' '
+        /^[[:space:]]*PKG_SOURCE_DATE[[:space:]]*:=/ {
+            value = $2
+            gsub(/[[:space:]]/, "", value)
+            print value
+            exit
+        }
+    ' "$makefile")
+    source_version=$(awk -F':=' '
+        /^[[:space:]]*PKG_SOURCE_VERSION[[:space:]]*:=/ {
+            value = $2
+            gsub(/[[:space:]]/, "", value)
+            print value
+            exit
+        }
+    ' "$makefile")
+
+    if [[ "$source_date" != "2025-03-17" ||
+        "$source_version" != "b6e5157527d361f99ad52eaa6da273cb0f2dfd59" ]]; then
+        echo "Unsupported firewall4 source version for MT7621 PPE/WAN bridge flow offload patch: ${source_date:-unknown}/${source_version:-unknown}" >&2
+        return 1
+    fi
+
+    # fw4 排除 DHCP/DNS，内核保留卸载流的二层端口、MAC 和 TTL。
+    install -m644 "$kernel_patch" "$kernel_patch_dir/" || return 1
+    install -Dm644 "$patch_file" "$firewall_dir/patches/${patch_file##*/}" || return 1
+    echo "Installed MT7621 PPE/WAN bridge flow offload kernel and firewall4 patches."
+}
+
 fix_nf_conntrack_bridge_package_split() {
     local netfilter_map="$BUILD_DIR/include/netfilter.mk"
     local netfilter_packages="$BUILD_DIR/package/kernel/linux/modules/netfilter.mk"
