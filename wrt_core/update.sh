@@ -100,7 +100,6 @@ stage_pre_install_source_fixes() {
     update_mosdns_deconfig
     fix_netwiz_permissions
     update_oaf_deconfig
-    add_timecontrol
     add_quickfile
     update_lucky
     fix_rust_compile_error
@@ -115,7 +114,6 @@ stage_pre_install_source_fixes() {
     update_nginx_ubus_module
     check_default_settings
     install_opkg_distfeeds
-    fix_easytier_mk
     remove_attendedsysupgrade
     fix_kconfig_recursive_dependency
     fix_nf_conntrack_bridge_package_split
@@ -131,7 +129,6 @@ stage_post_install_package_fixes() {
     # 这里处理已安装到 package/feeds/* 的包和最终一致性检查。
     verify_custom_feed_installed_paths
     docker_stack_sync_nftables_compat "$BUILD_DIR" "0"
-    fix_easytier_lua
     update_script_priority
     update_geoip
     fix_openssl_ktls
