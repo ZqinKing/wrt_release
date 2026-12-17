@@ -40,10 +40,10 @@ endef
 EOF
 }
 
-for name in homeproxy adguardhome emmc airoha tcping; do
+for name in adguardhome emmc airoha tcping; do
     git init -q -b main "$WORK/repos/$name"
     case "$name" in
-        homeproxy|adguardhome)
+        adguardhome)
             cp "$ROOT/tests/fixtures/$name.Makefile" "$WORK/repos/$name/Makefile" ;;
         tcping)
             mkdir "$WORK/repos/tcping/tcping"
@@ -59,7 +59,6 @@ git_retry() {
     local args=("$@") i name
     for ((i = 0; i < ${#args[@]}; i++)); do
         case "${args[$i]}" in
-            https://github.com/immortalwrt/homeproxy.git) name=homeproxy ;;
             https://github.com/ZqinKing/luci-app-adguardhome.git) name=adguardhome ;;
             https://github.com/adminchenyu/eMMC-Health.git) name=emmc ;;
             https://github.com/rchen14b/luci-app-airoha-npu.git) name=airoha ;;
@@ -93,18 +92,22 @@ sync_sparse_packages_to_feed_dir() {
 
 cd "$BUILD_DIR"
 install_custom_feed
-cmp "$ROOT/tests/fixtures/homeproxy.Makefile" custom_feed/luci-app-homeproxy/Makefile
 cmp "$ROOT/tests/fixtures/adguardhome.Makefile" custom_feed/luci-app-adguardhome/Makefile
 cmp "$ROOT/tests/fixtures/tcping.Makefile" custom_feed/tcping/Makefile
-git -C custom_feed/luci-app-homeproxy log -1 --format=%ct
 git -C custom_feed/luci-app-adguardhome log -1 --format=%ct
-for package in luci-app-homeproxy luci-app-adguardhome; do
+for package in luci-app-adguardhome; do
     version=$(make -s -C "custom_feed/$package" --eval='qa-version:;@printf "%s\n" "$(PKG_SRC_VERSION)"' qa-version)
     hash=$(git -C "custom_feed/$package" rev-parse --short=7 HEAD)
     [[ $version == *"~$hash" ]]
     echo "PASS: $package LuCI build version uses Git revision $version"
 done
-echo "PASS: custom_feed imports all three actual source snapshots before indexing"
+for package in \
+    luci-app-homeproxy luci-app-openclash nikki luci-app-nikki mihomo-meta \
+    ddns-go luci-app-ddns-go luci-app-cloudflarespeedtest netdata luci-app-netdata \
+    msd_lite luci-app-msd_lite; do
+    [[ ! -e "custom_feed/$package" ]]
+done
+echo "PASS: custom_feed imports retained source snapshots and omits first-batch packages"
 
 # Load the real stage definition without executing the update entrypoint.
 source <(awk '/^stage_pre_install_source_fixes\(\) \{/,/^\}/' "${UPDATE_SCRIPT:-$BASE_PATH/update.sh}")
@@ -116,7 +119,7 @@ done < <(declare -f stage_pre_install_source_fixes |
 stage_pre_install_source_fixes
 install_feeds
 verify_custom_feed_installed_paths
-for package in luci-app-homeproxy luci-app-adguardhome tcping; do
+for package in luci-app-adguardhome tcping; do
     grep -qx "Package: $package" feeds/custom_feed.index
 done
 awk '/^Package: / { on = ($2 == "libcups") } on && /^Depends:/ { print }' \
@@ -124,7 +127,7 @@ awk '/^Package: / { on = ($2 == "libcups") } on && /^Depends:/ { print }' \
 cat "$WORK/libcups.depends"
 grep -q '+libavahi-client' "$WORK/libcups.depends"
 grep -Eq '(^|[[:space:]])\+libavahi([[:space:]]|$)' "$WORK/libcups.depends"
-echo "PASS: real feed index includes the three packages and both libcups dependencies"
+echo "PASS: real feed index includes retained packages and both libcups dependencies"
 if [[ -n ${EVIDENCE_DIR:-} ]]; then
     mkdir -p "$EVIDENCE_DIR"
     cp -L feeds/custom_feed.index "$EVIDENCE_DIR/custom_feed.index"
