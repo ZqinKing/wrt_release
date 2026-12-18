@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LuCI 标识、菜单与主题修正。
+# LuCI 标识、菜单、应用与主题修正。
 
 set_build_signature() {
     local file="$BUILD_DIR/feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js"
@@ -14,6 +14,22 @@ update_menu_location() {
         sed -i 's/nas/services/g' "$samba4_path"
     fi
 
+}
+
+fix_usteer_nginx_ubus() {
+    local luci_dir="$BUILD_DIR/feeds/luci"
+    local patch_file="$BASE_PATH/patches/luci-app-usteer-nginx-ubus.patch"
+    local -a patch_args=(--fuzz=0 -d "$luci_dir" -p1)
+
+    [[ -d "$luci_dir/applications/luci-app-usteer" ]] || return 0
+    if patch "${patch_args[@]}" --reverse --force --dry-run < "$patch_file" >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! patch "${patch_args[@]}" --batch --forward --dry-run < "$patch_file" ||
+       ! patch "${patch_args[@]}" --batch --forward --no-backup-if-mismatch < "$patch_file"; then
+        echo "错误：无法应用 luci-app-usteer 的 nginx-mod-ubus 兼容补丁" >&2
+        return 1
+    fi
 }
 
 update_vantage() {

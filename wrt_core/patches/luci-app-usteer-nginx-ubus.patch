@@ -1,0 +1,14 @@
+--- a/applications/luci-app-usteer/htdocs/luci-static/resources/view/usteer/usteer.js
++++ b/applications/luci-app-usteer/htdocs/luci-static/resources/view/usteer/usteer.js
+@@ -456 +456,7 @@
+-		if (!('usteer' in data[0])) {
++		// nginx-mod-ubus returns a method table per requested object, in order.
++		const list = data[0];
++		const running = Array.isArray(list)
++			? list[0] != null && list[0].local_info != null
++			: list != null && list.usteer != null;
++
++		if (!running) {
+@@ -484 +490 @@
+-		if (('usteer' in data[0])) {
++		if (running) {

@@ -94,6 +94,7 @@ stage_pre_install_source_fixes() {
     set_build_signature
     update_nss_diag
     update_menu_location
+    fix_usteer_nginx_ubus
     fix_compile_coremark
     update_dnsmasq_conf
     add_backup_info_to_sysupgrade
