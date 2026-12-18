@@ -26,7 +26,19 @@ sed -i -E '/^[[:blank:]]*apt full-upgrade -y /d' "$tmp/init.sh"
 
 TMPDIR="$tmp" bash -e "$tmp/init.sh"
 apt-get install -y dos2unix libfuse-dev
-for tool in gcc g++ clang go node yarn gh ccache upx padjffs2 po2lmo; do
+if ! command -v rustup >/dev/null 2>&1; then
+    if ! apt-get install -y rustup; then
+        echo "Warning: rustup could not be installed; Rust host source-build fallback will be used." >&2
+    fi
+fi
+
+for tool in gcc g++ clang llvm-config llc llvm-strip go node yarn gh ccache upx padjffs2 po2lmo; do
     command -v "$tool" >/dev/null || { echo "Missing WRT build tool: $tool" >&2; exit 1; }
 done
+if command -v rustup >/dev/null 2>&1 && rustup --version; then
+    :
+else
+    echo "Warning: rustup is unavailable; Rust host source-build fallback will be used." >&2
+fi
+llvm-config --version
 apt-get clean
