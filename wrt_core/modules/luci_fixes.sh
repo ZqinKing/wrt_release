@@ -16,22 +16,6 @@ update_menu_location() {
 
 }
 
-fix_usteer_nginx_ubus() {
-    local luci_dir="$BUILD_DIR/feeds/luci"
-    local patch_file="$BASE_PATH/patches/luci-app-usteer-nginx-ubus.patch"
-    local -a patch_args=(--fuzz=0 -d "$luci_dir" -p1)
-
-    [[ -d "$luci_dir/applications/luci-app-usteer" ]] || return 0
-    if patch "${patch_args[@]}" --reverse --force --dry-run < "$patch_file" >/dev/null 2>&1; then
-        return 0
-    fi
-    if ! patch "${patch_args[@]}" --batch --forward --dry-run < "$patch_file" ||
-       ! patch "${patch_args[@]}" --batch --forward --no-backup-if-mismatch < "$patch_file"; then
-        echo "错误：无法应用 luci-app-usteer 的 nginx-mod-ubus 兼容补丁" >&2
-        return 1
-    fi
-}
-
 update_vantage() {
     local repo_url="https://github.com/anothaDev/luci-theme-vantage.git"
     local dst_theme_path="$BUILD_DIR/feeds/luci/themes/luci-theme-vantage"
