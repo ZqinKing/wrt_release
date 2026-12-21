@@ -41,4 +41,11 @@ if [ -f /etc/config/turboacc ]; then
     uci -q commit turboacc
 fi
 
+# 关闭 dnsmasq 自带 DNS 劫持（nft 表 inet dnsmasq），避免与 AdGuardHome 的
+# 53 端口重定向（nft 表 inet AdGuardHome）叠加或在其未生效时接管 53 端口。
+if [ -f /etc/config/dhcp ]; then
+    uci -q delete 'dhcp.@dnsmasq[0].dns_redirect'
+    uci -q commit dhcp
+fi
+
 exit 0

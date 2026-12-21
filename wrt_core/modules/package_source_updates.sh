@@ -74,8 +74,6 @@ add_timecontrol() {
 update_smartdns() {
     local SMARTDNS_REPO="https://github.com/ZqinKing/openwrt-smartdns.git"
     local SMARTDNS_DIR="$BUILD_DIR/feeds/packages/net/smartdns"
-    local LUCI_APP_SMARTDNS_REPO="https://github.com/pymumu/luci-app-smartdns.git"
-    local LUCI_APP_SMARTDNS_DIR="$BUILD_DIR/feeds/luci/applications/luci-app-smartdns"
 
     echo "正在更新 smartdns..."
     rm -rf "$SMARTDNS_DIR"
@@ -87,41 +85,26 @@ update_smartdns() {
     install -Dm644 "$BASE_PATH/patches/100-smartdns-optimize.patch" "$SMARTDNS_DIR/patches/100-smartdns-optimize.patch"
     sed -i '/define Build\/Compile\/smartdns-ui/,/endef/s/CC=\$(TARGET_CC)/CC="\$(TARGET_CC_NOCACHE)"/' "$SMARTDNS_DIR/Makefile"
 
-    echo "正在更新 luci-app-smartdns..."
-    rm -rf "$LUCI_APP_SMARTDNS_DIR"
-    if ! git_retry clone --depth=1 "$LUCI_APP_SMARTDNS_REPO" "$LUCI_APP_SMARTDNS_DIR"; then
-        echo "错误：从 $LUCI_APP_SMARTDNS_REPO 克隆 luci-app-smartdns 仓库失败" >&2
-        exit 1
-    fi
+    # 2026-12-21：按要求移除 SmartDNS 的 LuCI WebUI（luci-app-smartdns），仅保留 smartdns
+    # 核心服务（由 compile_base.config 选择 CONFIG_PACKAGE_smartdns=y，993_default_settings.sh
+    # 固化端口 6053 / auto_set_dnsmasq=0 / ui=0）。不再克隆 luci-app-smartdns。
+    echo "SmartDNS LuCI WebUI 已按要求移除，跳过 luci-app-smartdns 同步。"
 }
 
 
 update_mwan3_fw4() {
-    local mwan3_repo="https://github.com/dl12345/mwan3.git"
-    local luci_app_mwan3_repo="https://github.com/dl12345/luci-app-mwan3.git"
-    local mwan3_branch="openwrt-25.12"
     local mwan3_dir="$BUILD_DIR/feeds/packages/net/mwan3"
-    local luci_app_mwan3_dir="$BUILD_DIR/feeds/luci/applications/luci-app-mwan3"
 
-    echo "正在更新 mwan3 fw4 适配版本..."
-    mkdir -p "$(dirname "$mwan3_dir")" "$(dirname "$luci_app_mwan3_dir")"
-    rm -rf "$mwan3_dir" "$luci_app_mwan3_dir"
-
-    if ! git_retry clone --depth 1 -b "$mwan3_branch" "$mwan3_repo" "$mwan3_dir"; then
-        echo "错误：从 $mwan3_repo 克隆 mwan3 仓库失败" >&2
-        exit 1
+    # 2026-12-21：改用 ImmortalWrt 24.10 feed 自带的传统版本（mwan3 2.11.16 +
+    # luci-app-mwan3 24.10），其 zh_Hans 翻译完整（172 条），不再从 dl12345 的
+    # openwrt-25.12 分支同步 3.6.12 新 UI（该 UI 397 条文案仅 150 条有中文翻译，
+    # 导致界面中英混杂）。这里只覆盖默认配置，不替换 feed 源码。
+    if [ ! -d "$mwan3_dir" ]; then
+        echo "未找到 $mwan3_dir，跳过 Mwan3 默认配置覆盖。"
+        return 0
     fi
 
-    echo "正在更新 luci-app-mwan3 fw4 适配版本..."
-    if ! git_retry clone --depth 1 -b "$mwan3_branch" "$luci_app_mwan3_repo" "$luci_app_mwan3_dir"; then
-        echo "错误：从 $luci_app_mwan3_repo 克隆 luci-app-mwan3 仓库失败" >&2
-        exit 1
-    fi
-
-    # 2026-11-09：按需求清空 Mwan3 默认接口（wan / wan6 / wanb / wanb6）、成员与策略，
-    # 仅保留 globals 与 3 个规则段。luci-app-mwan3 的 uci-defaults 只补 globals，
-    # 不会重新生成接口 / 成员 / 策略，因此覆盖 mwan3 包内配置即可。
-    # 当前只有 x64_immwrt 选中 mwan3，最终固件仅 X86_64 受影响。
+    echo "正在写入 Mwan3 默认配置（使用 ImmortalWrt 24.10 feed 版本）..."
     install -Dm644 "$BASE_PATH/patches/mwan3.config" \
         "$mwan3_dir/files/etc/config/mwan3"
 }

@@ -3,6 +3,8 @@
 
 update_adguardhome() {
     local adguardhome_dir="$(get_custom_feed_package_dir)/luci-app-adguardhome"
+    local adguardhome_core_dir="$(get_custom_feed_package_dir)/adguardhome"
+    local redirect_patch="$BASE_PATH/patches/luci-app-adguardhome-redirect-fix.patch"
     local repo_url="https://github.com/ZqinKing/luci-app-adguardhome.git"
 
     echo "正在更新 luci-app-adguardhome..."
@@ -11,6 +13,28 @@ update_adguardhome() {
     if ! git_retry clone --depth 1 "$repo_url" "$adguardhome_dir"; then
         echo "错误：从 $repo_url 克隆 luci-app-adguardhome 仓库失败" >&2
         exit 1
+    fi
+
+    # 2026-12-21：INCLUDE_binary=y 会拉入 adguardhome 二进制包，后者自带同名冲突的
+    # /etc/init.d/adguardhome（小写）、默认配置与 uci-defaults，构建时所有 init.d 又会被
+    # 默认启用，可能与 LuCI 应用的 /etc/init.d/AdGuardHome 争抢 53/3000 端口并干扰重定向。
+    # 这里只保留二进制包的二进制与 capabilities，移除其服务脚本与默认配置安装。
+    if [ -d "$adguardhome_core_dir" ]; then
+        rm -f "$adguardhome_core_dir/files/adguardhome.init" \
+            "$adguardhome_core_dir/files/adguardhome.defaults"
+        sed -i '/adguardhome\.init/d; /adguardhome\.defaults/d' \
+            "$adguardhome_core_dir/Makefile"
+        echo "已移除 adguardhome 二进制包自带的 init.d 与 uci-defaults，避免与 luci-app-adguardhome 冲突。"
+    fi
+
+    # 2026-12-21：修复切换重定向模式后沿用旧端口（如 5553 重定向写成 :53）以及
+    # config_editor 误改 YAML 中其它 port 字段的问题。
+    if [ -f "$redirect_patch" ]; then
+        if patch -p1 -d "$adguardhome_dir" --dry-run --forward --silent < "$redirect_patch"; then
+            patch -p1 -d "$adguardhome_dir" --forward --silent < "$redirect_patch"
+        else
+            echo "警告：AdGuardHome 重定向修复补丁无法应用（上游脚本可能已变更），已跳过。" >&2
+        fi
     fi
 
     # 2026-11-09：写入用户指定的 AdGuard Home 默认配置（适用于所有设备）。

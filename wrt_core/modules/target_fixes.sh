@@ -57,6 +57,10 @@ apply_x64_device_defaults() {
     install -Dm544 "$BASE_PATH/patches/994_x64_firewall.sh" \
         "$BUILD_DIR/package/base-files/files/etc/uci-defaults/994_x64_firewall.sh"
 
+    # 2.1) 2026-12-21：WAN6 / LAN 接口 IPv6 与 DHCPv6/RA/NDP 中继默认配置。
+    install -Dm544 "$BASE_PATH/patches/995_x64_ipv6_network.sh" \
+        "$BUILD_DIR/package/base-files/files/etc/uci-defaults/995_x64_ipv6_network.sh"
+
     # 3) 固化 Turboacc 出厂默认配置：其 /etc/init.d/turboacc 每次开机都会按
     #    /etc/config/turboacc 的 hw_flow 重写 firewall.@defaults[0].flow_offloading_hw，
     #    上游默认 hw_flow='1'（硬件卸载）会覆盖首次启动脚本的设置。
@@ -72,7 +76,7 @@ apply_x64_device_defaults() {
         fi
     done
 
-    echo "X86_64 专属默认设置已注入：CPU 温度脚本 + 防火墙/卸载默认值 + Turboacc 软件卸载。"
+    echo "X86_64 专属默认设置已注入：CPU 温度脚本 + 防火墙/卸载默认值 + IPv6 中继默认配置 + Turboacc 软件卸载。"
 }
 
 

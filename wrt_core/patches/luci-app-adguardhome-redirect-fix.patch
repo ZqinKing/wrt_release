@@ -1,0 +1,46 @@
+--- a/root/etc/init.d/AdGuardHome
++++ b/root/etc/init.d/AdGuardHome
+@@ -282,6 +282,12 @@
+ 		fi
+ 	fi
+ 
++	# 2026-12-21：切换重定向模式（尤其是 exchange → redirect）时，rm_port53 可能已把
++	# dns.port 改回原端口，这里重新读取，避免后续 old_port 与重定向规则仍沿用旧端口
++	# （例如把 53 劫持到 :53 而看起来“5553 重定向不生效”）。
++	AdGuardHome_PORT="$(config_editor "dns.port" "" "$configpath" "1")"
++	[ -z "$AdGuardHome_PORT" ] && AdGuardHome_PORT="0"
++
+ 	uci delete AdGuardHome.@AdGuardHome[0].old_redirect 2>/dev/null
+ 	uci delete AdGuardHome.@AdGuardHome[0].old_port 2>/dev/null
+ 	uci delete AdGuardHome.@AdGuardHome[0].old_enabled 2>/dev/null
+@@ -358,15 +364,21 @@
+ 			}
+ 		}' "$file"
+ 	else
+-		# 安全写入：用 sed 只改匹配行，不改其他内容
+-		# yaml 路径如 "dns.port" → 匹配带缩进的 "port:" 行
+-		local last_key
+-		last_key="${yaml##*.}"
+-		if grep -qE "^[[:space:]]*${last_key}:" "$file" 2>/dev/null; then
+-			sed -i "s|^\\([[:space:]]*${last_key}:\\).*|\\1 ${value}|" "$file"
+-		else
+-			echo "${last_key}: ${value}" >> "$file"
+-		fi
++		# 2026-12-21：只改写 dns 段下的 port，避免迁移后的 YAML 里其它同名 port
++		# （如 http.pprof.port）被一并改写。
++		awk -v value="$value" '
++		BEGIN { in_dns = 0; found = 0 }
++		/^dns:/ { in_dns = 1; print; next }
++		in_dns && /^[^[:space:]#]/ { in_dns = 0 }
++		in_dns && /^[[:space:]]+port:/ && !found {
++			sub(/port:.*$/, "port: " value)
++			found = 1
++		}
++		{ print }
++		END {
++			if (!found)
++				print "  port: " value
++		}' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+ 	fi
+ }
+ 
