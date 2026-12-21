@@ -36,10 +36,19 @@ clean_up() {
 
 
 reset_feeds_conf() {
-    # 所有源码修正都基于远端分支或指定提交的干净状态。
-    git_retry reset --hard "origin/$REPO_BRANCH"
-    git_retry clean -f -d
-    git_retry pull
+    # 所有源码修正都基于远端分支、发布标签或指定提交的干净状态。
+    if git rev-parse --verify --quiet "refs/remotes/origin/$REPO_BRANCH" >/dev/null; then
+        git_retry reset --hard "origin/$REPO_BRANCH"
+        git_retry clean -f -d
+        git_retry pull
+    else
+        # REPO_BRANCH 为标签（如 v24.10.7）：浅克隆后只有本地标签引用，无 origin/<标签> 与 pull 目标。
+        if ! git rev-parse --verify --quiet "refs/tags/$REPO_BRANCH" >/dev/null; then
+            git_retry fetch --depth 1 origin "refs/tags/$REPO_BRANCH:refs/tags/$REPO_BRANCH"
+        fi
+        git_retry reset --hard "refs/tags/$REPO_BRANCH"
+        git_retry clean -f -d
+    fi
     if [[ $COMMIT_HASH != "none" ]]; then
         git_retry checkout "$COMMIT_HASH"
     fi
