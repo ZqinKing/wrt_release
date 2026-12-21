@@ -1,0 +1,27 @@
+--- a/files/appfilter.init
++++ b/files/appfilter.init
+@@ -36,8 +36,8 @@
+-config appfilter appfilter
+-	option enable 1
+-
++config appfilter appfilter
++	option enable 0
++
+ config macfilter macfilter
+-	option enable 1
+-
++	option enable 0
++
+ config record 'record'
+-	option enable '1'
++	option enable '0'
+@@ -87,2 +87,7 @@
+-start_service(){
+-	ensure_default_configs
++start_service(){
++	ensure_default_configs
++	if [ "$(uci -q get fwx.appfilter.enable)" != "1" ] &&
++	   [ "$(uci -q get fwx.macfilter.enable)" != "1" ] &&
++	   [ "$(uci -q get fwx.record.enable)" != "1" ]; then
++		return 0
++	fi

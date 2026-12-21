@@ -43,3 +43,11 @@ against `pbr 1.2.4-2` (where the Netflix user include moved to `.uc`).
   blob `a9378c47ca031d0b6621c5b4d9d172069b7885fb`.
 - `pbr-1.2.4.config`: `net/pbr/files/etc/config/pbr`,
   blob `2fae9ee166ed71e49550bf226bf17f2af5333435`.
+
+## OpenAppFilter startup (#231)
+
+`oaf-appfilter.init` comes from `destan19/OpenAppFilter` master, commit
+`282ea051b10a4c0ffc67037d631793b655c50b9d`, `open-app-filter/files/appfilter.init`,
+blob `e309e46b452b9a06c6c8607fb9c8d2828a441991` (2026-12-21).
+Only trailing whitespace on a blank line was removed. Run `bash tests/oaf.sh`
+to exercise the default configuration and service startup without a router.

@@ -166,23 +166,23 @@ fix_netwiz_permissions() {
 }
 
 update_oaf_deconfig() {
-    local init_path="$(get_custom_feed_worktree_dir)/open-app-filter/files/appfilter.init"
+    local package_dir="$(get_custom_feed_worktree_dir)/open-app-filter"
+    local patch_file="$BASE_PATH/patches/oaf-default-off.patch"
+    local patch_args=(--fuzz=0 -d "$package_dir" -p1)
 
-    if [ -f "$init_path" ]; then
-        sed -i \
-            -e '/config appfilter appfilter/,/config macfilter macfilter/ s/option enable 1/option enable 0/' \
-            -e '/config macfilter macfilter/,/config record / s/option enable 1/option enable 0/' \
-            -e "/config record 'record'/,/config network network/ s/option enable '1'/option enable '0'/" \
-            "$init_path"
+    if [[ ! -f "$package_dir/files/appfilter.init" || ! -f "$patch_file" ]]; then
+        echo "错误：缺少 OAF 启动脚本或默认关闭补丁：$package_dir/files/appfilter.init、$patch_file" >&2
+        return 1
+    fi
 
-        sed -i \
-            -e '/^[[:space:]]*ensure_default_configs$/a\
-\tif [ "$(uci -q get fwx.appfilter.enable)" != "1" ] && [ "$(uci -q get fwx.macfilter.enable)" != "1" ] && [ "$(uci -q get fwx.record.enable)" != "1" ]; then' \
-            -e '/^[[:space:]]*ensure_default_configs$/a\
-\t\treturn 0' \
-            -e '/^[[:space:]]*ensure_default_configs$/a\
-\tfi' \
-            "$init_path"
+    # 仅在两个修改都已生效时跳过；上游结构变化时不允许静默开启 OAF。
+    if patch "${patch_args[@]}" --reverse --force --dry-run <"$patch_file" >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! patch "${patch_args[@]}" --forward --batch --dry-run <"$patch_file" ||
+        ! patch "${patch_args[@]}" --forward --batch <"$patch_file"; then
+        echo "错误：无法应用 OAF 默认关闭补丁，请检查上游 appfilter.init。" >&2
+        return 1
     fi
 }
 
