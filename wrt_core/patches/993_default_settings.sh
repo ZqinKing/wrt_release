@@ -7,8 +7,8 @@
 # 一、SmartDNS（用户要求所有设备一致，未做要求的项保持原预设）
 # 字段依据：pymumu/smartdns 的 UCI 定义（smartdns 段的 port / auto_set_dnsmasq / ui；
 #           server 段的 name / ip / type）与 pymumu/smartdns 的 /etc/config/smartdns。
-# 2026-12-21/22：按需求移除 SmartDNS 的 LuCI WebUI（luci-app-smartdns），仅保留并默认
-#           启用 smartdns 核心服务；同时将内置 WebUI（ui=1 时加载 smartdns_ui.so）关闭。
+# 2026-12-22：按用户最新要求重新加入 luci-app-smartdns（LuCI 管理页面）；smartdns 核心
+#           默认启用，内置 smartdns-ui WebUI（ui=1 时加载 smartdns_ui.so）保持关闭。
 #
 # 二、Argon 在线壁纸来源（仅 X86_64 为 bing，其余为 none 内建壁纸）
 # 取值依据：kenzok8/small-package 的 luci-theme-argon uci-defaults/30_luci-theme-argon

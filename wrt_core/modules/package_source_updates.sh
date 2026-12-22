@@ -74,6 +74,8 @@ add_timecontrol() {
 update_smartdns() {
     local SMARTDNS_REPO="https://github.com/ZqinKing/openwrt-smartdns.git"
     local SMARTDNS_DIR="$BUILD_DIR/feeds/packages/net/smartdns"
+    local LUCI_APP_SMARTDNS_REPO="https://github.com/pymumu/luci-app-smartdns.git"
+    local LUCI_APP_SMARTDNS_DIR="$BUILD_DIR/feeds/luci/applications/luci-app-smartdns"
 
     echo "正在更新 smartdns..."
     rm -rf "$SMARTDNS_DIR"
@@ -85,10 +87,15 @@ update_smartdns() {
     install -Dm644 "$BASE_PATH/patches/100-smartdns-optimize.patch" "$SMARTDNS_DIR/patches/100-smartdns-optimize.patch"
     sed -i '/define Build\/Compile\/smartdns-ui/,/endef/s/CC=\$(TARGET_CC)/CC="\$(TARGET_CC_NOCACHE)"/' "$SMARTDNS_DIR/Makefile"
 
-    # 2026-12-21：按要求移除 SmartDNS 的 LuCI WebUI（luci-app-smartdns），仅保留 smartdns
-    # 核心服务（由 compile_base.config 选择 CONFIG_PACKAGE_smartdns=y，993_default_settings.sh
-    # 固化端口 6053 / auto_set_dnsmasq=0 / ui=0）。不再克隆 luci-app-smartdns。
-    echo "SmartDNS LuCI WebUI 已按要求移除，跳过 luci-app-smartdns 同步。"
+    # 2026-12-22：用户已要求重新加入 luci-app-smartdns（LuCI 页面），继续同步 pymumu 最新版；
+    # smartdns 核心仍由 compile_base.config 的 CONFIG_PACKAGE_smartdns=y 提供，
+    # 993_default_settings.sh 固化端口 6053 / auto_set_dnsmasq=0 / enabled=1 / 内置 ui=0。
+    echo "正在更新 luci-app-smartdns..."
+    rm -rf "$LUCI_APP_SMARTDNS_DIR"
+    if ! git_retry clone --depth=1 "$LUCI_APP_SMARTDNS_REPO" "$LUCI_APP_SMARTDNS_DIR"; then
+        echo "错误：从 $LUCI_APP_SMARTDNS_REPO 克隆 luci-app-smartdns 仓库失败" >&2
+        exit 1
+    fi
 }
 
 

@@ -35,8 +35,21 @@ o = s:option(Flag, "enabled", translate("Enable"))
 o.default = "0"
 o.optional = false
 o.template = "AdGuardHome/enable_switch"
+-- 2026-12-22：优先显示配置中的 enabled（on_commit 自动启用后页面保持一致），
+-- 其次才按运行状态判断。
 o.cfgvalue = function()
+	local e = uci:get("AdGuardHome", "AdGuardHome", "enabled")
+	if e == "1" then
+		return "1"
+	end
 	return service_running() and "1" or "0"
+end
+-- 2026-12-22：enable 开关由页面开关的 AJAX toggle 接口写入，表单保存不再写回。
+-- 之前 on_commit 自动启用 AdGuardHome 后，Map.parse 末尾的二次 Node.parse 会用
+-- 旧表单值 enabled=0 再次写入暂存区（未 commit），导致 LuCI 出现“未保存的配置”；
+-- 再点一次保存并应用会提交 enabled=0，触发 _do_redirect 0 清空 dnsmasq 上游。
+o.write = function(self, section, value)
+	return false
 end
 
 o = s:option(Value, "httpport", translate("Browser management port"))
