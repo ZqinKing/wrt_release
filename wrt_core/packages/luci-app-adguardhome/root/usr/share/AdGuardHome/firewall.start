@@ -1,0 +1,8 @@
+#!/bin/sh
+
+AdGuardHome_enable="$(uci -q get AdGuardHome.AdGuardHome.enabled)"
+redirect="$(uci -q get AdGuardHome.AdGuardHome.redirect)"
+
+if [ "$AdGuardHome_enable" = "1" ] && [ "$redirect" = "redirect" ]; then
+	/etc/init.d/AdGuardHome do_redirect 1
+fi

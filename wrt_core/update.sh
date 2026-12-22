@@ -143,7 +143,6 @@ stage_post_install_package_fixes() {
     # 2026-11-07：CUPS 已从固件移除，停用 libcups 依赖修正。
     # fix_cups_libcups_avahi_depends
     fix_easytier_lua
-    update_adguardhome
     update_script_priority
     update_geoip
     fix_openssl_ktls

@@ -1,58 +1,6 @@
 #!/usr/bin/env bash
 # 服务包与运行时默认配置修正。
 
-update_adguardhome() {
-    local adguardhome_dir="$(get_custom_feed_package_dir)/luci-app-adguardhome"
-    local adguardhome_core_dir="$(get_custom_feed_package_dir)/adguardhome"
-    local redirect_patch="$BASE_PATH/patches/luci-app-adguardhome-redirect-fix.patch"
-    local repo_url="https://github.com/ZqinKing/luci-app-adguardhome.git"
-
-    echo "正在更新 luci-app-adguardhome..."
-    rm -rf "$adguardhome_dir" 2>/dev/null
-
-    if ! git_retry clone --depth 1 "$repo_url" "$adguardhome_dir"; then
-        echo "错误：从 $repo_url 克隆 luci-app-adguardhome 仓库失败" >&2
-        exit 1
-    fi
-
-    # 2026-12-21：INCLUDE_binary=y 会拉入 adguardhome 二进制包，后者自带同名冲突的
-    # /etc/init.d/adguardhome（小写）、默认配置与 uci-defaults，构建时所有 init.d 又会被
-    # 默认启用，可能与 LuCI 应用的 /etc/init.d/AdGuardHome 争抢 53/3000 端口并干扰重定向。
-    # 这里只保留二进制包的二进制与 capabilities，移除其服务脚本与默认配置安装。
-    if [ -d "$adguardhome_core_dir" ]; then
-        rm -f "$adguardhome_core_dir/files/adguardhome.init" \
-            "$adguardhome_core_dir/files/adguardhome.defaults"
-        sed -i '/adguardhome\.init/d; /adguardhome\.defaults/d' \
-            "$adguardhome_core_dir/Makefile"
-        echo "已移除 adguardhome 二进制包自带的 init.d 与 uci-defaults，避免与 luci-app-adguardhome 冲突。"
-    fi
-
-    # 2026-12-21/22：修复：
-    #   1) 切换重定向模式后沿用旧端口（如 5553 重定向写成 :53）；
-    #   2) config_editor 误改 YAML 中其它 port 字段；
-    #   3) 24.10 Lua CBI 中 on_commit 早于 uci commit，导致选择“作为 dnsmasq 上游服务器”后
-    #      重载读到旧 redirect 值、dnsmasq DNS 转发未写入 127.0.0.1#5553。
-    if [ -f "$redirect_patch" ]; then
-        if patch -p1 -d "$adguardhome_dir" --dry-run --forward --silent < "$redirect_patch"; then
-            patch -p1 -d "$adguardhome_dir" --forward --silent < "$redirect_patch"
-        else
-            echo "警告：AdGuardHome 重定向修复补丁无法应用（上游脚本可能已变更），已跳过。" >&2
-        fi
-    fi
-
-    # 2026-11-09：写入用户指定的 AdGuard Home 默认配置（适用于所有设备）。
-    # 覆盖包内 root/etc/AdGuardHome.yaml：黑名单仅 3 条、上游 DNS 114.114.114.114 /
-    # 223.5.5.5、启用 DNSSEC、缓存 4194304 与 TTL 120 / 7200；其余字段保留上游默认。
-    install -Dm644 "$BASE_PATH/patches/AdGuardHome.yaml" \
-        "$adguardhome_dir/root/etc/AdGuardHome.yaml"
-    # 该包的 /etc/init.d/AdGuardHome 在主配置缺失或为空时会从
-    # /usr/share/AdGuardHome/AdGuardHome_template.yaml 复制一份模板；
-    # 模板自带 2 条旧黑名单，故用同一份配置覆盖，避免旧规则回流。
-    install -Dm644 "$BASE_PATH/patches/AdGuardHome.yaml" \
-        "$adguardhome_dir/root/usr/share/AdGuardHome/AdGuardHome_template.yaml"
-}
-
-
 # 2026-11-07：WireGuard 已从固件移除，开机任务不再注入 wireguard_watchdog 定时任务。
 set_custom_task() {
     local sh_dir="$BUILD_DIR/package/base-files/files/etc/init.d"

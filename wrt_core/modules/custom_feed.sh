@@ -201,7 +201,7 @@ install_custom_feed() {
         xray-core xray-plugin dns2tcp dns2socks haproxy hysteria \
         naiveproxy shadowsocks-rust sing-box v2ray-core v2ray-geodata geoview v2ray-plugin \
         tuic-client chinadns-ng ipt2socks tcping trojan-plus simple-obfs shadowsocksr-libev \
-        v2dat adguardhome luci-app-adguardhome ddns-go \
+        v2dat ddns-go \
         luci-app-ddns-go taskd luci-lib-xterm luci-lib-taskd luci-app-store quickstart \
         luci-app-quickstart luci-app-istorex luci-app-cloudflarespeedtest netdata luci-app-netdata \
         lucky luci-app-lucky luci-app-openclash luci-app-homeproxy luci-app-amlogic \
@@ -287,6 +287,17 @@ install_custom_feed() {
         rm -rf "$custom_feed_dir"
         return 1
     fi
+
+    # 2026-12-22：AdGuardHome 改为仓库内置维护（已从 kenzok8/small-package 拉取到
+    # wrt_core/packages 并本地修改配置与修复），构建时不再从上游同步覆盖。
+    if [ ! -d "$BASE_PATH/packages/adguardhome" ] || [ ! -d "$BASE_PATH/packages/luci-app-adguardhome" ]; then
+        echo "错误：缺少仓库内置的 AdGuardHome 包目录（wrt_core/packages）" >&2
+        rm -rf "$custom_feed_dir"
+        return 1
+    fi
+    cp -a "$BASE_PATH/packages/adguardhome" "$custom_feed_dir/"
+    cp -a "$BASE_PATH/packages/luci-app-adguardhome" "$custom_feed_dir/"
+    echo "已将仓库内置的 adguardhome / luci-app-adguardhome 注入 custom_feed。"
 
     if ! remove_nested_airoha_npu_package "$custom_feed_dir/luci-app-airoha-npu"; then
         rm -rf "$custom_feed_dir"
