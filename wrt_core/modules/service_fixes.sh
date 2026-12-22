@@ -27,8 +27,11 @@ update_adguardhome() {
         echo "已移除 adguardhome 二进制包自带的 init.d 与 uci-defaults，避免与 luci-app-adguardhome 冲突。"
     fi
 
-    # 2026-12-21：修复切换重定向模式后沿用旧端口（如 5553 重定向写成 :53）以及
-    # config_editor 误改 YAML 中其它 port 字段的问题。
+    # 2026-12-21/22：修复：
+    #   1) 切换重定向模式后沿用旧端口（如 5553 重定向写成 :53）；
+    #   2) config_editor 误改 YAML 中其它 port 字段；
+    #   3) 24.10 Lua CBI 中 on_commit 早于 uci commit，导致选择“作为 dnsmasq 上游服务器”后
+    #      重载读到旧 redirect 值、dnsmasq DNS 转发未写入 127.0.0.1#5553。
     if [ -f "$redirect_patch" ]; then
         if patch -p1 -d "$adguardhome_dir" --dry-run --forward --silent < "$redirect_patch"; then
             patch -p1 -d "$adguardhome_dir" --forward --silent < "$redirect_patch"
