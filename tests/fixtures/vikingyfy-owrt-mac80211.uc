@@ -64,7 +64,6 @@ function generate() {
 	let provision_country = provision_country_get();
 	let live_plan = stat('/usr/share/schema/wireless.wifi-device.json');
 
-	let idx = 0;
 	let commit;
 
 	let path = '/etc/config/wireless';
@@ -116,7 +115,7 @@ function generate() {
 				continue;
 			if (s.macaddr && lc(s.macaddr) == lc(macaddr))
 				return true;
-			if (s.phy == phy)
+			if (phy && s.phy == phy)
 				return true;
 			if (!s.path || !path)
 				continue;
@@ -125,19 +124,31 @@ function generate() {
 		}
 	}
 
+	let slots = wlan.defaults?.radio_slots;
+	let group = wlan.defaults?.radio_group;
+	let next = 0;
+
+	function dynamic_index() {
+		while (config[`radio${next}`] || config[`default_radio${next}`])
+			next++;
+		return next;
+	}
+
 	for (let phy_name, phy in wlan) {
 		let info = phy.info;
 		if (!info || !length(info.bands))
 			continue;
 
 		let radios = length(info.radios) > 0 ? info.radios : [{ bands: info.bands }];
+		let by_path = match(phy_name, /^phy[0-9]/);
+		let identifier = by_path ? phy.path : phy_name;
+		let slot = slots ? index(slots, identifier) : null;
+		if (slots && slot < 0) {
+			warn(`No radio slot for ${identifier}\n`);
+			continue;
+		}
+
 		for (let radio in radios) {
-			while (config[`radio${idx}`] || config[`default_radio${idx}`])
-				idx++;
-			let name = "radio" + idx;
-
-			let iface = "default_" + name;
-
 			let band_name = filter(bands_order, (b) => radio.bands[b])[0];
 			if (!band_name)
 				continue;
@@ -163,10 +174,30 @@ function generate() {
 				continue;
 
 			let macaddr = trim(readfile(`/sys/class/ieee80211/${phy_name}/macaddress`));
-			if (radio_exists(phy.path, macaddr, phy_name, radio.index))
+			// A group always has the same configuration identity, including
+			// when its members register as separate single-radio wiphys.
+			let idx = slot;
+			if (slots && radio.index != null) {
+				if (!group || slot != 0 || radio.index < 0 || radio.index >= length(slots)) {
+					warn(`Unexpected radio ${radio.index} on ${identifier}\n`);
+					continue;
+				}
+				idx = radio.index;
+			}
+			let key = group ? slots[0] : identifier;
+			let radio_id = group ? idx : radio.index;
+			let id = by_path ? { path: key } : { phy: key };
+			if (radio_exists(slots ? id.path : phy.path, macaddr, slots ? id.phy : phy_name, radio_id))
 				continue;
+			if (!slots)
+				idx = dynamic_index();
+			let name = "radio" + idx;
+			let iface = "default_" + name;
+			if (config[name] || config[iface]) {
+				warn(`Wireless slot ${idx} already occupied by another configuration\n`);
+				continue;
+			}
 
-			let id = match(phy_name, /^phy[0-9]/) ? { path: phy.path } : { phy: phy_name };
 			let configured_country = provision_country || wlan.defaults?.country;
 			let country = uc(configured_country || 'US');
 			let ssids = wlan.defaults?.ssids;
@@ -194,7 +225,7 @@ function generate() {
 			set_section(name, 'wifi-device', {
 				type: 'mac80211', ...id, band: lower_band, channel: '' + channel,
 				htmode, auto_htmode, channels, country,
-				radio: radio.index == null ? null : '' + radio.index,
+				radio: radio_id == null ? null : '' + radio_id,
 				num_global_macaddr: '' + (ssids?.[lower_band]?.mac_count || '')
 			});
 			set_section(iface, 'wifi-iface', {
@@ -204,6 +235,20 @@ function generate() {
 				ieee80211w: sae ? '2' : null,
 				key: defaults?.key || (ap_defaults && preset ? preset.key : '12345678'), disabled: needs_country ? '1' : '0'
 			});
+			// Insert only the new pair. Existing sections keep their relative order.
+			if (slots) {
+				let pos = 0;
+				for (let section in keys(cfg.get_all('wireless'))) {
+					let n = match(section, /^radio([0-9]+)$/);
+					if (n && +n[1] > idx) {
+						if (!cfg.reorder('wireless', name, pos) ||
+						    !cfg.reorder('wireless', iface, pos + 1))
+							die(`Cannot position wireless.${name}`);
+						break;
+					}
+					pos++;
+				}
+			}
 			config[name] = {};
 			commit = true;
 		}
