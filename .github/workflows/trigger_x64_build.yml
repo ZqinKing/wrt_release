@@ -1,0 +1,21 @@
+name: Trigger Release WRT
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/trigger_x64_build.yml'
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch x64 Release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release_wrt.yml -R GXLCLC/wrt_release -f model=x64_immwrt
