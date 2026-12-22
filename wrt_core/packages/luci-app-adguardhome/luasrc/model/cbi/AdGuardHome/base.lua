@@ -44,11 +44,11 @@ o.cfgvalue = function()
 	end
 	return service_running() and "1" or "0"
 end
--- 2026-12-22：enable 开关由页面开关的 AJAX toggle 接口写入，表单保存不再写回。
--- 之前 on_commit 自动启用 AdGuardHome 后，Map.parse 末尾的二次 Node.parse 会用
--- 旧表单值 enabled=0 再次写入暂存区（未 commit），导致 LuCI 出现“未保存的配置”；
--- 再点一次保存并应用会提交 enabled=0，触发 _do_redirect 0 清空 dnsmasq 上游。
-o.write = function(self, section, value)
+-- 2026-12-22：enable 开关由页面开关的 AJAX toggle 接口写入，表单保存不再处理 enabled。
+-- 该自定义模板未输出 CBI Flag 依赖的 cbi.opt.* 存在标记，Flag.parse 会走 else 分支
+-- 调用 remove()，在暂存区留下 `uci del AdGuardHome.AdGuardHome.enabled`（LuCI 显示
+-- “未保存的配置”）。这里直接跳过 enabled 的表单解析，既不写入也不删除。
+o.parse = function(self, section, novld)
 	return false
 end
 
