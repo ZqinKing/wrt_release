@@ -51,3 +51,14 @@ against `pbr 1.2.4-2` (where the Netflix user include moved to `.uc`).
 blob `e309e46b452b9a06c6c8607fb9c8d2828a441991` (2026-12-21).
 Only trailing whitespace on a blank line was removed. Run `bash tests/oaf.sh`
 to exercise the default configuration and service startup without a router.
+
+## NetWiz automatic service wakeup (#235)
+
+`huchd0/luci-app-netwiz` master at `e4fab9c191d8c554be87fd9539069cc075a05836`
+(1.7.5, 2026-12-24), under `luci-app-netwiz/root/usr/libexec/rpcd/`:
+
+- `netwiz`: lines 1–4 and 49–78, blob `054d81840ad8217b33456e8affe13194c886d212`.
+- `netwiz_dev`: lines 1–4 and 23–44, blob `d44f6526abdb271b0cccd26b263581a6578feb54`.
+
+These excerpts retain the complete wakeup functions, with whitespace on blank
+lines removed. Run `bash tests/netwiz.sh` to exercise them against isolated services.

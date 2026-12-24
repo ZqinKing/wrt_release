@@ -143,6 +143,28 @@ update_mosdns_deconfig() {
     fi
 }
 
+disable_netwiz_proxy_wakeup() {
+    local package_dir="$(get_custom_feed_worktree_dir)/luci-app-netwiz"
+    local patch_file="$BASE_PATH/patches/netwiz-no-proxy-wakeup.patch"
+    local rpcd="$package_dir/root/usr/libexec/rpcd"
+    local patch_args=(--fuzz=0 --no-backup-if-mismatch -d "$package_dir" -p1)
+
+    if [[ ! -f "$rpcd/netwiz" || ! -f "$rpcd/netwiz_dev" || ! -s "$patch_file" ]]; then
+        echo "错误：缺少 NetWiz RPC 脚本或代理唤醒补丁：$rpcd、$patch_file" >&2
+        return 1
+    fi
+
+    # 两个入口必须一起匹配，避免上游漂移时只修改其中一个。
+    if patch "${patch_args[@]}" --reverse --force --dry-run <"$patch_file" >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! patch "${patch_args[@]}" --forward --batch --dry-run <"$patch_file" ||
+        ! patch "${patch_args[@]}" --forward --batch <"$patch_file"; then
+        echo "错误：无法移除 NetWiz 代理自动唤醒，请检查上游 netwiz 和 netwiz_dev。" >&2
+        return 1
+    fi
+}
+
 fix_netwiz_permissions() {
     local package_dir="$(get_custom_feed_worktree_dir)/luci-app-netwiz"
     local relative_path

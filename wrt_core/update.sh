@@ -98,6 +98,7 @@ stage_pre_install_source_fixes() {
     update_dnsmasq_conf
     add_backup_info_to_sysupgrade
     update_mosdns_deconfig
+    disable_netwiz_proxy_wakeup
     fix_netwiz_permissions
     update_oaf_deconfig
     add_quickfile

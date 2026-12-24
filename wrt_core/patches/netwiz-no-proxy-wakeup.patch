@@ -1,0 +1,35 @@
+--- a/root/usr/libexec/rpcd/netwiz
++++ b/root/usr/libexec/rpcd/netwiz
+@@ -53,3 +53,3 @@
+     # 定义需要唤醒的插件池 (按业务逻辑分类，方便以后随时添加)
+-    local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
++    # 代理服务由插件自行管理。
+     local dns_apps="adguardhome smartdns mosdns"
+@@ -57,5 +57,4 @@
+     local route_apps="mwan3 sqm ddns miniupnpd socat"
+-
+-    # 唤醒: 代理网关、DNS处理、异地组网、路由流控
+-    for app in $proxy_apps $dns_apps $vpn_apps $route_apps; do
++    # 唤醒: DNS处理、异地组网、路由流控
++    for app in $dns_apps $vpn_apps $route_apps; do
+         if [ -f "/etc/init.d/$app" ] && /etc/init.d/$app enabled 2>/dev/null; then
+--- a/root/usr/libexec/rpcd/netwiz_dev
++++ b/root/usr/libexec/rpcd/netwiz_dev
+@@ -24,3 +24,3 @@
+ wakeup_apps() {
+-    local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
++    # 代理服务由插件自行管理。
+     local dns_apps="adguardhome smartdns mosdns"
+@@ -33,12 +33,4 @@
+         fi
+     done
+-
+-    # 2. 喚醒 代理/加速
+-    for app in $proxy_apps; do
+-        if [ -x "/etc/init.d/$app" ] && /etc/init.d/$app enabled >/dev/null 2>&1; then
+-            logger -t Netwiz "🚀 Re-linking Proxy app: $app"
+-            /etc/init.d/$app restart >/dev/null 2>&1
+-        fi
+-    done
+ }
+ # ------------------------------

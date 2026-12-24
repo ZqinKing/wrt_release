@@ -1,0 +1,26 @@
+#!/bin/sh
+# Copyright (C) 2026 huchd0 <https://github.com/huchd0/luci-app-netwiz>
+# Licensed under the GNU General Public License v3.0
+
+# --- 高级应用唤醒函數 ---
+wakeup_apps() {
+    local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
+    local dns_apps="adguardhome smartdns mosdns"
+
+    # 1. 喚醒 DNS 类
+    for app in $dns_apps; do
+        if [ -x "/etc/init.d/$app" ] && /etc/init.d/$app enabled >/dev/null 2>&1; then
+            logger -t Netwiz "⚡ Re-linking DNS app: $app"
+            /etc/init.d/$app restart >/dev/null 2>&1
+        fi
+    done
+
+    # 2. 喚醒 代理/加速
+    for app in $proxy_apps; do
+        if [ -x "/etc/init.d/$app" ] && /etc/init.d/$app enabled >/dev/null 2>&1; then
+            logger -t Netwiz "🚀 Re-linking Proxy app: $app"
+            /etc/init.d/$app restart >/dev/null 2>&1
+        fi
+    done
+}
+# ------------------------------

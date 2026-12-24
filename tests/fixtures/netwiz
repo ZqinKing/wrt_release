@@ -1,0 +1,34 @@
+#!/bin/sh
+# Copyright (C) 2026 huchd0 <https://github.com/huchd0/luci-app-netwiz>
+# Licensed under the GNU General Public License v3.0
+
+# 重启依赖网络的高级应用
+restart_depend_apps() {
+    log ">>> 正在检测并唤醒高级网络应用..."
+
+    # 定义需要唤醒的插件池 (按业务逻辑分类，方便以后随时添加)
+    local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
+    local dns_apps="adguardhome smartdns mosdns"
+    local vpn_apps="tailscale zerotier ipsec"
+    local route_apps="mwan3 sqm ddns miniupnpd socat"
+
+    # 唤醒: 代理网关、DNS处理、异地组网、路由流控
+    for app in $proxy_apps $dns_apps $vpn_apps $route_apps; do
+        if [ -f "/etc/init.d/$app" ] && /etc/init.d/$app enabled 2>/dev/null; then
+            # 中继正在运行，强行跳过 mwan3，防止它阻断网络
+            if [ "$app" = "mwan3" ] && uci -q get network.wwan >/dev/null; then
+                log "拦截: 检测到 WISP 开启，阻止唤醒 mwan3 以防流量被阻断"
+                continue
+            fi
+            log "唤醒 $app"
+            /etc/init.d/$app restart >/dev/null 2>&1 &
+        fi
+    done
+
+    # 特殊处理: Docker 容器服务 (网络重启常导致 Docker 虚拟网桥失效)
+    if [ -f "/etc/init.d/dockerd" ] && /etc/init.d/dockerd enabled 2>/dev/null; then
+        log "唤醒 Docker 守护进程"
+        /etc/init.d/dockerd restart >/dev/null 2>&1 &
+    fi
+}
+# 结束
