@@ -36,7 +36,11 @@ check_wakeup() {
         "$1"
         wait
     ' sh "$entry"
-    diff -u <(printf '%s\n' "$@" | sort) <(sort actions)
+    printf '%s\n' "$@" | sort >expected
+    if [ "$#" -eq 0 ]; then
+        : >expected
+    fi
+    diff -u expected <(sort actions)
     echo "PASS: $script skips proxy probes and restarts, preserves other services"
 }
 
@@ -44,7 +48,7 @@ check_wakeup() {
 check_wakeup netwiz restart_depend_apps 'mosdns enabled' 'mosdns restart' \
     'tailscale enabled' 'tailscale restart' 'ddns enabled' 'ddns restart' \
     'dockerd enabled' 'dockerd restart' 'mwan3 enabled'
-check_wakeup netwiz_dev wakeup_apps 'mosdns enabled' 'mosdns restart'
+check_wakeup netwiz_dev wakeup_apps
 
 cp -R "$rpcd" once
 disable_netwiz_proxy_wakeup

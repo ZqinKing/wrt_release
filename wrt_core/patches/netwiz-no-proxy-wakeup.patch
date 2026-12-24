@@ -15,14 +15,17 @@
          if [ -f "/etc/init.d/$app" ] && /etc/init.d/$app enabled 2>/dev/null; then
 --- a/root/usr/libexec/rpcd/netwiz_dev
 +++ b/root/usr/libexec/rpcd/netwiz_dev
-@@ -24,3 +24,3 @@
- wakeup_apps() {
+@@ -7,18 +7,2 @@
 -    local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
-+    # 代理服务由插件自行管理。
-     local dns_apps="adguardhome smartdns mosdns"
-@@ -33,12 +33,4 @@
-         fi
-     done
+-    local dns_apps="adguardhome smartdns mosdns"
+-
+-    # 1. 喚醒 DNS 类
+-    for app in $dns_apps; do
+-        if [ -x "/etc/init.d/$app" ] && /etc/init.d/$app enabled >/dev/null 2>&1; then
+-            logger -t Netwiz "⚡ Re-linking DNS app: $app"
+-            /etc/init.d/$app restart >/dev/null 2>&1
+-        fi
+-    done
 -
 -    # 2. 喚醒 代理/加速
 -    for app in $proxy_apps; do
@@ -31,5 +34,5 @@
 -            /etc/init.d/$app restart >/dev/null 2>&1
 -        fi
 -    done
- }
- # ------------------------------
++    # DNS 配置由对应服务或 dnsmasq 重载处理。
++    :
