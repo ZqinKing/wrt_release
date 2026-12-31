@@ -1,6 +1,6 @@
 --- a/root/usr/share/passwall/app.sh
 +++ b/root/usr/share/passwall/app.sh
-@@ -1090,6 +1090,19 @@
+@@ -1097,6 +1097,19 @@
  	fi
  }
  
@@ -20,11 +20,11 @@
  del_smartdns_conf() {
  	local smartdns_conf="/tmp/etc/smartdns/passwall.conf"
  	local custom_conf="/etc/smartdns/custom.conf"
-@@ -1320,11 +1333,51 @@
- 				echolog "  * SmartDNS 临时配置目录创建失败，PassWall 启动中止！"
+@@ -1344,11 +1357,51 @@
+ 				log 2 "SmartDNS 临时配置目录创建失败，PassWall 启动中止！"
  				return 1
  			fi
--			echolog "  - SmartDNS(127.0.0.1#${smartdns_listen_port})，直连 DNS：${SMARTDNS_DIRECT_DNS} -> 分组(direct)"
+-			log_i18n 2 "SmartDNS (127.0.0.1#%s), direct DNS: %s -> group (direct)" "${smartdns_listen_port}" "${SMARTDNS_DIRECT_DNS}"
 +			local smartdns_direct_dns="${SMARTDNS_DIRECT_DNS}"
 +			local smartdns_filtered_dns=""
 +			local smartdns_endpoint
@@ -60,13 +60,13 @@
 +						fi
 +					done)
 +					if [ -z "$smartdns_direct_dns" ]; then
-+						echolog "  * 主 SmartDNS 未找到可用直连上游，PassWall 启动中止！"
++						log 2 "主 SmartDNS 未找到可用直连上游，PassWall 启动中止！"
 +						return 1
 +					fi
 +				fi
 +			fi
-+			echolog "  - SmartDNS(127.0.0.1#${smartdns_listen_port})，直连 DNS：${smartdns_direct_dns} -> 分组(direct)"
- 			[ "${SMARTDNS_LOCAL_PORT:-0}" != "0" ] && echolog "  - SmartDNS 直连入口：${LOCAL_DNS} -> 分组(direct)"
++			log_i18n 2 "SmartDNS (127.0.0.1#%s), direct DNS: %s -> group (direct)" "${smartdns_listen_port}" "${smartdns_direct_dns}"
+ 			[ "${SMARTDNS_LOCAL_PORT:-0}" != "0" ] && log_i18n 2 "SmartDNS direct listener: %s -> group (direct)" "${LOCAL_DNS}"
  
  			lua "$APP_PATH/helper_smartdns_add.lua" -FLAG "default" \
 -				-SMARTDNS_CONF "$smartdns_config" -LISTEN_PORT "$smartdns_listen_port" -DIRECT_DNS "$SMARTDNS_DIRECT_DNS" -LOCAL_PORT "${SMARTDNS_LOCAL_PORT:-0}" -DNS_REDIRECT "${DNS_REDIRECT}" \

@@ -1,6 +1,6 @@
 --- a/root/usr/share/passwall/app.sh
 +++ b/root/usr/share/passwall/app.sh
-@@ -1068,6 +1068,22 @@ stop_crontab() {
+@@ -1075,6 +1075,22 @@ stop_crontab() {
  	#echolog "清除定时执行命令。"
  }
  
@@ -23,13 +23,13 @@
  get_direct_dns_mode() {
  	# SmartDNS 使用独立直连列表，其余 DNS 分流模式继续读取原来的设置。
  	if [ "$ENABLED_DEFAULT_ACL" = "1" ] && [ "$DNS_SHUNT" = "smartdns" ]; then
-@@ -1271,34 +1287,26 @@ start_dns() {
+@@ -1295,34 +1311,26 @@ start_dns() {
  				smartdns_remote_dns="tcp://1.1.1.1"
  			fi
  			local smartdns_default_dns=$(config_n_get @global[0] smartdns_default_dns direct)
 -			local smartdns_listen_port=$(get_new_port "$(expr $NEXT_DNS_LISTEN_PORT + 1)")
 -			[ -n "$smartdns_listen_port" ] || {
--				echolog "  * SmartDNS 无法获取可用的 DNS 监听端口！"
+-				log_i18n 2 "SmartDNS could not find an available DNS listening port."
 -				return 1
 -			}
 -			local smartdns_config="${GLOBAL_ACL_PATH}/smartdns.conf"
@@ -39,8 +39,8 @@
 +			esac
 +			local smartdns_config="/tmp/etc/smartdns/passwall.conf"
  			local subnet_ip=$(config_n_get @global[0] remote_dns_client_ip)
- 			echolog "  - SmartDNS(127.0.0.1#${smartdns_listen_port})，直连 DNS：${SMARTDNS_DIRECT_DNS} -> 分组(direct)"
- 			[ "${SMARTDNS_LOCAL_PORT:-0}" != "0" ] && echolog "  - SmartDNS 直连入口：${LOCAL_DNS} -> 分组(direct)"
+ 			log_i18n 2 "SmartDNS (127.0.0.1#%s), direct DNS: %s -> group (direct)" "${smartdns_listen_port}" "${SMARTDNS_DIRECT_DNS}"
+ 			[ "${SMARTDNS_LOCAL_PORT:-0}" != "0" ] && log_i18n 2 "SmartDNS direct listener: %s -> group (direct)" "${LOCAL_DNS}"
  
  			lua "$APP_PATH/helper_smartdns_add.lua" -FLAG "default" \
 -				-LISTEN_PORT "$smartdns_listen_port" -DIRECT_DNS "$SMARTDNS_DIRECT_DNS" -LOCAL_PORT "${SMARTDNS_LOCAL_PORT:-0}" -DNS_REDIRECT "${DNS_REDIRECT}" \
@@ -58,7 +58,7 @@
 -				-UI_DATA_DIR "$(config_n_get @global[0] smartdns_ui_data_dir "$TMP_PATH2/smartdns")" \
 -				-UI_LOG_MAX_AGE "$(config_n_get @global[0] smartdns_ui_log_max_age 7)" || {
 +				-SUBNET "${subnet_ip:-0}" -NO_LOGIC_LOG "${NO_LOGIC_LOG:-0}" || {
- 				echolog "  * SmartDNS 配置生成失败！"
+ 				log_i18n 2 "Failed to generate the SmartDNS configuration."
  				return 1
  			}
 -			ln_run "$smartdns_bin" smartdns "/dev/null" -f -c "$smartdns_config" -p "${GLOBAL_ACL_PATH}/smartdns.pid"
@@ -66,7 +66,7 @@
  			china_ng_listen="127.0.0.1#${smartdns_listen_port},::1#${smartdns_listen_port}"
  			USE_DEFAULT_DNS="chinadns_ng"
  		else
-@@ -1800,6 +1808,7 @@ stop() {
+@@ -1890,6 +1898,7 @@ stop() {
  	unset XRAY_LOCATION_ASSET
  	unset SS_SYSTEM_DNS_RESOLVER_FORCE_BUILTIN
  	stop_crontab "$1"
@@ -106,7 +106,7 @@
  local config_lines = {}
  local tmp_lines = {}
  local USE_GEOVIEW = api.uci_get_c("@global_rules[0]", "enable_geoview")
-@@ -115,21 +108,6 @@ end
+@@ -116,21 +109,6 @@ end
  
  sys.call("mkdir -p %s" % FLAG_PATH)
  sys.call("mkdir -p %s" % CACHE_RULES_PATH)
@@ -128,7 +128,7 @@
  
  -- 统一生成直连、远程上游，协议和默认端口由 SmartDNS 根据 URL 识别。
  local function make_server_param(endpoint)
-@@ -189,57 +167,13 @@ end
+@@ -190,57 +168,13 @@ end
  local force_https_soa = api.uci_get_c("@global[0]", "force_https_soa") or 0
  local force_qtype_soa = tonumber(force_https_soa) == 1 and "force-qtype-SOA 65" or "force-qtype-SOA -,65"
  local proxy_server_name = "psw-proxy-server"
@@ -186,8 +186,8 @@
  for _, server_param in ipairs(DIRECT_SERVERS) do
  	table.insert(config_lines, server_param .. " -group direct -exclude-default-group")
  end
-@@ -805,8 +739,37 @@ if DEFAULT_DNS_GROUP then
- 	log(string.format("  - 默认 DNS 分组：%s", DEFAULT_DNS_GROUP == AUTO_GROUP and "自动" or DEFAULT_DNS_GROUP))
+@@ -756,8 +690,37 @@ if DEFAULT_DNS_GROUP then
+ 	log(2, api.i18n.translatef("Default DNS group: %s", DEFAULT_DNS_GROUP == AUTO_GROUP and api.i18n.translate("Auto") or DEFAULT_DNS_GROUP))
  end
  
 +local conf_line = "conf-file " .. SMARTDNS_CONF
@@ -206,13 +206,13 @@
 +
 +api.remove(SMARTDNS_CONF)
 +if not fs.symlink(TMP_CONF_FILE, SMARTDNS_CONF) then
-+	log("  * SmartDNS 配置链接创建失败！")
++	log(2, "SmartDNS 配置链接创建失败！")
 +	os.exit(1)
 +end
 +if not conf_exists then
 +	local f_out = io.open(custom_conf, "a")
 +	if not f_out then
-+		log("  * SmartDNS custom.conf 写入失败！")
++		log(2, "SmartDNS custom.conf 写入失败！")
 +		os.exit(1)
 +	end
 +	f_out:write(conf_line .. "\n")
@@ -220,9 +220,9 @@
 +end
 +
  if DNS_REDIRECT then
--	log("  - DNS 重定向直接使用 SmartDNS，DHCP 租约由 SmartDNS 自动加载。")
-+	log("  - DNS 重定向直接使用主 SmartDNS，DHCP 租约由主 SmartDNS 配置管理。")
+-	log(2, api.i18n.translate("DNS requests are redirected directly to SmartDNS. SmartDNS loads DHCP leases automatically."))
++	log(2, "DNS 重定向直接使用主 SmartDNS，DHCP 租约由主 SmartDNS 配置管理。")
  else
--	log("  - SmartDNS已作为Dnsmasq上游，如果你自行配置了错误的DNS流程，将会导致域名(直连/代理)分流失效！！！")
-+	log("  - 主 SmartDNS 已作为 Dnsmasq 上游，PassWall 规则已注入 custom.conf。")
+-	log(2, api.i18n.translatef("%s is the upstream resolver for Dnsmasq. Incorrect DNS settings can break domain routing for direct and proxied traffic.", "SmartDNS"))
++	log(2, "主 SmartDNS 已作为 Dnsmasq 上游，PassWall 规则已注入 custom.conf。")
  end
