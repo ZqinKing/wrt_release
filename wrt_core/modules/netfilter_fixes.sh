@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Netfilter 内核模块拆分与依赖兼容。
 
+apply_mt7621_rt85b_patch() {
+    local patch_file="$BASE_PATH/patches/ramips/mt7621-qd-rt85b.patch"
+    local -a cmd=(patch -d "$1" -p1 --fuzz=0 -i "$patch_file")
+    if "${cmd[@]}" --reverse --force --dry-run >/dev/null 2>&1; then
+        return 0
+    fi
+    "${cmd[@]}" --batch --forward --dry-run || return 1
+    "${cmd[@]}" --batch --forward
+}
+
 install_mt7621_ppe_wan_bridge_flow_offload_patch() {
     local build_root="${BUILD_ROOT:-$BUILD_DIR}"
     local config_file="$build_root/.config"
@@ -53,6 +63,11 @@ install_mt7621_ppe_wan_bridge_flow_offload_patch() {
         "$source_version" != "b6e5157527d361f99ad52eaa6da273cb0f2dfd59" ]]; then
         echo "Unsupported firewall4 source version for MT7621 PPE/WAN bridge flow offload patch: ${source_date:-unknown}/${source_version:-unknown}" >&2
         return 1
+    fi
+
+    # 只注册板型，实际构建目标仍由设备配置选择。
+    if [[ ${REPO_URL:-} == https://github.com/immortalwrt/immortalwrt.git ]]; then
+        apply_mt7621_rt85b_patch "$build_root" || return 1
     fi
 
     # fw4 排除 DHCP/DNS，内核保留卸载流的二层端口、MAC 和 TTL。

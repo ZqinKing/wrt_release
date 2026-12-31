@@ -89,6 +89,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 | Nokia | XG-040G-MD UBI | `nokia_040g_immwrt` |
 | Philips / SY | LY1800、Y6010 - LiBwrt | `philips_ly1800_libwrt` |
 | ZTE | ZXHN F7015TV3（电信版）- ZWRT | `zte_zx27913x_zwrt` |
+| MT7621 | RT85B(C)-11A-04（NetControl 有线版，仅本地） | `rt85b_immwrt` |
 | x86 | X64 | `x64_immwrt` |
 
 示例：
@@ -98,6 +99,14 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 ./build.sh aliyun_ap8220_libwrt
 ./build.sh redmi_ax6_libwrt container
 ```
+
+### RT85B(C)-11A-04
+
+在 `netcontrol` 分支使用 `./build.sh rt85b_immwrt`，依赖本机 NetControl feed `/home/zqinking/network_control/package`，不加入 GitHub Actions。与 XY-C5 共用 `imm-mt7621` 构建目录，请勿同时构建。构建会重置上游源码并重新生成 `firmware/`，请先另存本地改动和旧产物。
+
+- 16 MiB SPI NOR，`firmware` 从 `0x50000` 开始，容量 16064 KiB。镜像仅适配 `qd,rt85b`，**不是 WE1326 的升级包**。若旧系统报告 `zbtlink,zbt-we1326`，普通升级会遇到设备身份不匹配；首次迁移需单独核验板型、分区、备份与恢复手段，不沿用旧网络配置。
+- 黄色 WAN 接 GMAC1/PHY0，LAN1 到 LAN4 从靠近黄色口一侧依次对应 PHY1 到 PHY4。LAN（标签）与 WAN MAC 分别取自 `factory` 的 `0xe000`、`0xe006`。
+- GPIO7 低有效，默认开启整排灯，Power 与 WPS 常亮，五个端口灯由硬件联动。Reset 为 GPIO16 低有效。RF SW（GPIO14 低有效）、LED SW、WPS SW 不绑定动作；不启用 Wi-Fi、WLAN 灯或 USB。
 
 ## 6. 配置来源
 
@@ -116,7 +125,7 @@ GitHub Actions 的手动构建也提供 `add_fragments` 与 `remove_fragments` �
 
 默认片段由 `compilecfg/*.ini` 的 `CONFIG_FRAGMENTS` 指定：
 
-- 所有设备默认包含 `proxy`。
+- 是否包含 `proxy` 以机型 INI 为准；`rt85b_immwrt` 默认不加载任何公共片段。
 - IPQ60xx / IPQ807x 设备默认额外包含 `nss`（LiBwrt 纯 NSS）或 `nssppe`（VIKINGYFY ImmortalWrt 有线 PPE + 无线 NSS）。
 - 具备 USB 接口的设备默认包含 `usb`（包含 USB 驱动、工具、外置文件系统及挂载包，以及磁盘/共享管理包）。
 - 具备 eMMC 存储的设备默认包含 `emmc`（包含 `luci-app-emmc-health`、`luci-app-quickfile` 及共享磁盘/共享管理包；外置文件系统挂载包仅显式维护在 `usb.config`）。
