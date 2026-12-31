@@ -15,10 +15,9 @@
          if [ -f "/etc/init.d/$app" ] && /etc/init.d/$app enabled 2>/dev/null; then
 --- a/root/usr/libexec/rpcd/netwiz_dev
 +++ b/root/usr/libexec/rpcd/netwiz_dev
-@@ -7,18 +7,2 @@
+@@ -7,1 +7,0 @@
 -    local proxy_apps="openclash passwall shadowsocksr bypass vssr homeproxy mihomo"
--    local dns_apps="adguardhome smartdns mosdns"
--
+@@ -10,15 +9,2 @@
 -    # 1. 喚醒 DNS 类
 -    for app in $dns_apps; do
 -        if [ -x "/etc/init.d/$app" ] && /etc/init.d/$app enabled >/dev/null 2>&1; then
