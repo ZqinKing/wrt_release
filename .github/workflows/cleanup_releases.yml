@@ -1,0 +1,108 @@
+name: Cleanup WRT Releases
+run-name: Cleanup WRT Releases (keep ${{ inputs.keep_count }}, preview ${{ inputs.dry_run }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_count:
+        description: Releases to keep per supported model + source
+        required: true
+        type: choice
+        default: "1"
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "5"
+          - "10"
+      dry_run:
+        description: Preview the cleanup without deleting releases or tags
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup-wrt-releases
+  cancel-in-progress: false
+
+jobs:
+  default_branch:
+    name: Verify default branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Reject non-default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "Run this workflow from the repository default branch ($DEFAULT_BRANCH)." >&2
+            exit 1
+          fi
+
+  preview:
+    name: Preview release cleanup
+    if: ${{ inputs.dry_run }}
+    needs: default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preview cleanup candidates
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          KEEP_COUNT: ${{ inputs.keep_count }}
+          DRY_RUN: "true"
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const cleanup = require(`${process.env.GITHUB_WORKSPACE}/wrt_core/ci/cleanup_releases.cjs`);
+            await cleanup.runCleanup({
+              github,
+              core,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              keepCount: Number(process.env.KEEP_COUNT),
+              dryRun: process.env.DRY_RUN === 'true',
+            });
+
+  delete:
+    name: Delete superseded releases and tags
+    if: ${{ !inputs.dry_run }}
+    needs: default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Delete superseded releases and tags
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          KEEP_COUNT: ${{ inputs.keep_count }}
+          DRY_RUN: "false"
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const cleanup = require(`${process.env.GITHUB_WORKSPACE}/wrt_core/ci/cleanup_releases.cjs`);
+            await cleanup.runCleanup({
+              github,
+              core,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              keepCount: Number(process.env.KEEP_COUNT),
+              dryRun: process.env.DRY_RUN === 'true',
+            });
