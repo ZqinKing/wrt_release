@@ -35,6 +35,7 @@ LAN_ADDR="192.168.1.1"
 source "$SCRIPT_DIR/modules/lib/network.sh"
 source "$SCRIPT_DIR/modules/lib/feed_sync.sh"
 source "$SCRIPT_DIR/modules/repo.sh"
+source "$SCRIPT_DIR/modules/rust_feed_compat.sh"
 source "$SCRIPT_DIR/modules/feeds.sh"
 source "$SCRIPT_DIR/modules/custom_feed.sh"
 source "$SCRIPT_DIR/modules/passwall_fixes.sh"
@@ -103,6 +104,7 @@ stage_pre_install_source_fixes() {
     update_oaf_deconfig
     add_quickfile
     update_lucky
+    restore_legacy_rust_feed
     fix_rust_compile_error
     update_smartdns
     update_mwan3_fw4

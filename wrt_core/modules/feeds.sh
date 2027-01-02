@@ -21,6 +21,8 @@ append_feed_if_missing() {
 
 update_feeds() {
     local FEEDS_PATH
+    local -a remaining_feeds=()
+
     FEEDS_PATH=$(get_feeds_path)
     sed -i '/^#/d' "$FEEDS_PATH"
     sed -i '/packages_ext/d' "$FEEDS_PATH"
@@ -35,7 +37,18 @@ update_feeds() {
         touch "$BUILD_DIR/include/bpf.mk"
     fi
 
-    network_retry ./scripts/feeds update -a
+    if grep -Eq '^src-[^[:space:]]+[[:space:]]+pon_userspace[[:space:]]' "$FEEDS_PATH"; then
+        network_retry ./scripts/feeds update packages
+        prepare_legacy_rust_feed_for_index "$BUILD_DIR"
+        mapfile -t remaining_feeds < <(
+            awk '$1 ~ /^src-/ && $2 != "packages" { print $2 }' "$FEEDS_PATH"
+        )
+        if (( ${#remaining_feeds[@]} > 0 )); then
+            network_retry ./scripts/feeds update "${remaining_feeds[@]}"
+        fi
+    else
+        network_retry ./scripts/feeds update -a
+    fi
 }
 
 install_feeds() {
